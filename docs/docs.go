@@ -137,7 +137,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Lista ERBs cadastradas com paginação.",
+                "description": "Lista ERBs cadastradas com paginação, busca textual e filtros por status, UF e tecnologia.",
                 "produces": [
                     "application/json"
                 ],
@@ -162,6 +162,43 @@ const docTemplate = `{
                         "description": "Itens por página",
                         "name": "limit",
                         "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Busca por código, Site ID, End ID, operadora, município ou UF",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "active",
+                            "maintenance",
+                            "inactive",
+                            "planned"
+                        ],
+                        "type": "string",
+                        "description": "Filtra por status",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "example": "SP",
+                        "description": "Filtra por UF",
+                        "name": "uf",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "2G",
+                            "3G",
+                            "4G",
+                            "5G"
+                        ],
+                        "type": "string",
+                        "description": "Filtra por tecnologia",
+                        "name": "technology",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -169,6 +206,12 @@ const docTemplate = `{
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/dto.ERBsResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "401": {
@@ -191,7 +234,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Cria uma nova Estação Rádio Base com os identificadores site_id e end_id.",
+                "description": "Cria uma nova Estação Rádio Base. O código (code) é gerado automaticamente no formato ERB-UF-0000, sequencial por UF.",
                 "consumes": [
                     "application/json"
                 ],
@@ -297,7 +340,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Atualiza os dados de uma ERB.",
+                "description": "Atualiza os dados de uma ERB. O código (code) é gerado na criação e não pode ser alterado.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1015,7 +1058,7 @@ const docTemplate = `{
                 "new_password": {
                     "type": "string",
                     "maxLength": 72,
-                    "minLength": 6,
+                    "minLength": 8,
                     "example": "newsecret123"
                 }
             }
@@ -1024,70 +1067,75 @@ const docTemplate = `{
             "type": "object",
             "required": [
                 "end_id",
-                "latitude",
-                "longitude",
-                "name",
-                "operator",
+                "municipality",
+                "operator_name",
                 "site_id",
-                "technology"
+                "technologies",
+                "uf"
             ],
             "properties": {
                 "address": {
                     "type": "string",
                     "maxLength": 255,
-                    "example": "Av. Paulista, 1000"
-                },
-                "city": {
-                    "type": "string",
-                    "maxLength": 120,
-                    "example": "São Paulo"
+                    "example": "Rua Domingos de Morais, 1200"
                 },
                 "end_id": {
                     "type": "string",
                     "maxLength": 50,
-                    "example": "END-SP-0001"
+                    "example": "END-SP-01001"
                 },
                 "latitude": {
                     "type": "number",
                     "maximum": 90,
                     "minimum": -90,
-                    "example": -23.561684
+                    "example": -23.5893
                 },
                 "longitude": {
                     "type": "number",
                     "maximum": 180,
                     "minimum": -180,
-                    "example": -46.655981
+                    "example": -46.6341
                 },
-                "name": {
+                "municipality": {
                     "type": "string",
                     "maxLength": 120,
-                    "minLength": 2,
-                    "example": "Estação Paulista"
+                    "example": "São Paulo"
                 },
-                "operator": {
+                "notes": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "example": "Substituição de módulo rádio agendada."
+                },
+                "operator_name": {
                     "type": "string",
                     "maxLength": 80,
-                    "example": "Claro"
+                    "example": "Vivo"
                 },
                 "site_id": {
                     "type": "string",
                     "maxLength": 50,
-                    "example": "SITE-SP-0001"
-                },
-                "state": {
-                    "type": "string",
-                    "example": "SP"
+                    "example": "SP-VMAR-001"
                 },
                 "status": {
-                    "description": "active, inactive ou maintenance",
+                    "description": "active, maintenance, inactive ou planned",
                     "type": "string",
                     "example": "active"
                 },
-                "technology": {
-                    "description": "2G, 3G, 4G ou 5G",
+                "technologies": {
+                    "description": "2G, 3G, 4G e/ou 5G",
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "4G",
+                        "5G"
+                    ]
+                },
+                "uf": {
                     "type": "string",
-                    "example": "4G"
+                    "example": "SP"
                 }
             }
         },
@@ -1164,11 +1212,11 @@ const docTemplate = `{
             "properties": {
                 "address": {
                     "type": "string",
-                    "example": "Av. Paulista, 1000"
+                    "example": "Rua Domingos de Morais, 1200"
                 },
-                "city": {
+                "code": {
                     "type": "string",
-                    "example": "São Paulo"
+                    "example": "ERB-SP-0101"
                 },
                 "created_at": {
                     "type": "string",
@@ -1176,7 +1224,7 @@ const docTemplate = `{
                 },
                 "end_id": {
                     "type": "string",
-                    "example": "END-SP-0001"
+                    "example": "END-SP-01001"
                 },
                 "id": {
                     "type": "integer",
@@ -1184,35 +1232,45 @@ const docTemplate = `{
                 },
                 "latitude": {
                     "type": "number",
-                    "example": -23.561684
+                    "example": -23.5893
                 },
                 "longitude": {
                     "type": "number",
-                    "example": -46.655981
+                    "example": -46.6341
                 },
-                "name": {
+                "municipality": {
                     "type": "string",
-                    "example": "Estação Paulista"
+                    "example": "São Paulo"
                 },
-                "operator": {
+                "notes": {
                     "type": "string",
-                    "example": "Claro"
+                    "example": "Substituição de módulo rádio agendada."
+                },
+                "operator_name": {
+                    "type": "string",
+                    "example": "Vivo"
                 },
                 "site_id": {
                     "type": "string",
-                    "example": "SITE-SP-0001"
-                },
-                "state": {
-                    "type": "string",
-                    "example": "SP"
+                    "example": "SP-VMAR-001"
                 },
                 "status": {
                     "type": "string",
                     "example": "active"
                 },
-                "technology": {
+                "technologies": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "4G",
+                        "5G"
+                    ]
+                },
+                "uf": {
                     "type": "string",
-                    "example": "4G"
+                    "example": "SP"
                 },
                 "updated_at": {
                     "type": "string",
@@ -1425,7 +1483,7 @@ const docTemplate = `{
                 "password": {
                     "type": "string",
                     "maxLength": 72,
-                    "minLength": 6,
+                    "minLength": 8,
                     "example": "secret123"
                 }
             }
@@ -1434,69 +1492,75 @@ const docTemplate = `{
             "type": "object",
             "required": [
                 "end_id",
-                "latitude",
-                "longitude",
-                "name",
-                "operator",
+                "municipality",
+                "operator_name",
                 "site_id",
-                "technology"
+                "technologies",
+                "uf"
             ],
             "properties": {
                 "address": {
                     "type": "string",
                     "maxLength": 255,
-                    "example": "Av. Paulista, 1000"
-                },
-                "city": {
-                    "type": "string",
-                    "maxLength": 120,
-                    "example": "São Paulo"
+                    "example": "Rua Domingos de Morais, 1200"
                 },
                 "end_id": {
                     "type": "string",
                     "maxLength": 50,
-                    "example": "END-SP-0001"
+                    "example": "END-SP-01001"
                 },
                 "latitude": {
                     "type": "number",
                     "maximum": 90,
                     "minimum": -90,
-                    "example": -23.561684
+                    "example": -23.5893
                 },
                 "longitude": {
                     "type": "number",
                     "maximum": 180,
                     "minimum": -180,
-                    "example": -46.655981
+                    "example": -46.6341
                 },
-                "name": {
+                "municipality": {
                     "type": "string",
                     "maxLength": 120,
-                    "minLength": 2,
-                    "example": "Estação Paulista"
+                    "example": "São Paulo"
                 },
-                "operator": {
+                "notes": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "example": "Substituição de módulo rádio agendada."
+                },
+                "operator_name": {
                     "type": "string",
                     "maxLength": 80,
-                    "example": "Claro"
+                    "example": "Vivo"
                 },
                 "site_id": {
                     "type": "string",
                     "maxLength": 50,
-                    "example": "SITE-SP-0001"
-                },
-                "state": {
-                    "type": "string",
-                    "example": "SP"
+                    "example": "SP-VMAR-001"
                 },
                 "status": {
-                    "description": "active, inactive ou maintenance",
+                    "description": "active, maintenance, inactive ou planned",
                     "type": "string",
                     "example": "maintenance"
                 },
-                "technology": {
+                "technologies": {
+                    "description": "2G, 3G, 4G e/ou 5G",
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "4G",
+                        "5G"
+                    ]
+                },
+                "uf": {
                     "type": "string",
-                    "example": "5G"
+                    "example": "SP"
                 }
             }
         },

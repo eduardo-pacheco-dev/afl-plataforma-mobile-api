@@ -27,7 +27,7 @@ definitions:
       new_password:
         example: newsecret123
         maxLength: 72
-        minLength: 6
+        minLength: 8
         type: string
     required:
     - current_password
@@ -36,59 +36,62 @@ definitions:
   dto.CreateERBRequest:
     properties:
       address:
-        example: Av. Paulista, 1000
+        example: Rua Domingos de Morais, 1200
         maxLength: 255
         type: string
-      city:
-        example: São Paulo
-        maxLength: 120
-        type: string
       end_id:
-        example: END-SP-0001
+        example: END-SP-01001
         maxLength: 50
         type: string
       latitude:
-        example: -23.561684
+        example: -23.5893
         maximum: 90
         minimum: -90
         type: number
       longitude:
-        example: -46.655981
+        example: -46.6341
         maximum: 180
         minimum: -180
         type: number
-      name:
-        example: Estação Paulista
+      municipality:
+        example: São Paulo
         maxLength: 120
-        minLength: 2
         type: string
-      operator:
-        example: Claro
+      notes:
+        example: Substituição de módulo rádio agendada.
+        maxLength: 1000
+        type: string
+      operator_name:
+        example: Vivo
         maxLength: 80
         type: string
       site_id:
-        example: SITE-SP-0001
+        example: SP-VMAR-001
         maxLength: 50
         type: string
-      state:
-        example: SP
-        type: string
       status:
-        description: active, inactive ou maintenance
+        description: active, maintenance, inactive ou planned
         example: active
         type: string
-      technology:
-        description: 2G, 3G, 4G ou 5G
-        example: 4G
+      technologies:
+        description: 2G, 3G, 4G e/ou 5G
+        example:
+        - 4G
+        - 5G
+        items:
+          type: string
+        minItems: 1
+        type: array
+      uf:
+        example: SP
         type: string
     required:
     - end_id
-    - latitude
-    - longitude
-    - name
-    - operator
+    - municipality
+    - operator_name
     - site_id
-    - technology
+    - technologies
+    - uf
     type: object
   dto.CreateProfileRequest:
     properties:
@@ -146,43 +149,50 @@ definitions:
   dto.ERBData:
     properties:
       address:
-        example: Av. Paulista, 1000
+        example: Rua Domingos de Morais, 1200
         type: string
-      city:
-        example: São Paulo
+      code:
+        example: ERB-SP-0101
         type: string
       created_at:
         example: "2026-01-01T12:00:00Z"
         type: string
       end_id:
-        example: END-SP-0001
+        example: END-SP-01001
         type: string
       id:
         example: 1
         type: integer
       latitude:
-        example: -23.561684
+        example: -23.5893
         type: number
       longitude:
-        example: -46.655981
+        example: -46.6341
         type: number
-      name:
-        example: Estação Paulista
+      municipality:
+        example: São Paulo
         type: string
-      operator:
-        example: Claro
+      notes:
+        example: Substituição de módulo rádio agendada.
+        type: string
+      operator_name:
+        example: Vivo
         type: string
       site_id:
-        example: SITE-SP-0001
-        type: string
-      state:
-        example: SP
+        example: SP-VMAR-001
         type: string
       status:
         example: active
         type: string
-      technology:
-        example: 4G
+      technologies:
+        example:
+        - 4G
+        - 5G
+        items:
+          type: string
+        type: array
+      uf:
+        example: SP
         type: string
       updated_at:
         example: "2026-01-01T12:00:00Z"
@@ -332,7 +342,7 @@ definitions:
       password:
         example: secret123
         maxLength: 72
-        minLength: 6
+        minLength: 8
         type: string
     required:
     - email
@@ -342,58 +352,62 @@ definitions:
   dto.UpdateERBRequest:
     properties:
       address:
-        example: Av. Paulista, 1000
+        example: Rua Domingos de Morais, 1200
         maxLength: 255
         type: string
-      city:
-        example: São Paulo
-        maxLength: 120
-        type: string
       end_id:
-        example: END-SP-0001
+        example: END-SP-01001
         maxLength: 50
         type: string
       latitude:
-        example: -23.561684
+        example: -23.5893
         maximum: 90
         minimum: -90
         type: number
       longitude:
-        example: -46.655981
+        example: -46.6341
         maximum: 180
         minimum: -180
         type: number
-      name:
-        example: Estação Paulista
+      municipality:
+        example: São Paulo
         maxLength: 120
-        minLength: 2
         type: string
-      operator:
-        example: Claro
+      notes:
+        example: Substituição de módulo rádio agendada.
+        maxLength: 1000
+        type: string
+      operator_name:
+        example: Vivo
         maxLength: 80
         type: string
       site_id:
-        example: SITE-SP-0001
+        example: SP-VMAR-001
         maxLength: 50
         type: string
-      state:
-        example: SP
-        type: string
       status:
-        description: active, inactive ou maintenance
+        description: active, maintenance, inactive ou planned
         example: maintenance
         type: string
-      technology:
-        example: 5G
+      technologies:
+        description: 2G, 3G, 4G e/ou 5G
+        example:
+        - 4G
+        - 5G
+        items:
+          type: string
+        minItems: 1
+        type: array
+      uf:
+        example: SP
         type: string
     required:
     - end_id
-    - latitude
-    - longitude
-    - name
-    - operator
+    - municipality
+    - operator_name
     - site_id
-    - technology
+    - technologies
+    - uf
     type: object
   dto.UpdateProfileRequest:
     properties:
@@ -601,7 +615,8 @@ paths:
       - Auth
   /erbs:
     get:
-      description: Lista ERBs cadastradas com paginação.
+      description: Lista ERBs cadastradas com paginação, busca textual e filtros por
+        status, UF e tecnologia.
       parameters:
       - default: 1
         description: Página
@@ -616,6 +631,33 @@ paths:
         minimum: 1
         name: limit
         type: integer
+      - description: Busca por código, Site ID, End ID, operadora, município ou UF
+        in: query
+        name: q
+        type: string
+      - description: Filtra por status
+        enum:
+        - active
+        - maintenance
+        - inactive
+        - planned
+        in: query
+        name: status
+        type: string
+      - description: Filtra por UF
+        example: SP
+        in: query
+        name: uf
+        type: string
+      - description: Filtra por tecnologia
+        enum:
+        - 2G
+        - 3G
+        - 4G
+        - 5G
+        in: query
+        name: technology
+        type: string
       produces:
       - application/json
       responses:
@@ -623,6 +665,10 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/dto.ERBsResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
@@ -639,8 +685,8 @@ paths:
     post:
       consumes:
       - application/json
-      description: Cria uma nova Estação Rádio Base com os identificadores site_id
-        e end_id.
+      description: Cria uma nova Estação Rádio Base. O código (code) é gerado automaticamente
+        no formato ERB-UF-0000, sequencial por UF.
       parameters:
       - description: Dados da ERB
         in: body
@@ -742,7 +788,8 @@ paths:
     put:
       consumes:
       - application/json
-      description: Atualiza os dados de uma ERB.
+      description: Atualiza os dados de uma ERB. O código (code) é gerado na criação
+        e não pode ser alterado.
       parameters:
       - description: ID da ERB
         in: path

@@ -50,14 +50,44 @@ func Connect(cfg *config.Config) *gorm.DB {
 		log.Fatalf("erro ao executar migrations: %v", err)
 	}
 
-	// Remove a coluna legada "code" de bancos criados antes da remoção do campo.
-	if db.Migrator().HasColumn(&models.ERB{}, "code") {
-		if err := db.Migrator().DropColumn(&models.ERB{}, "code"); err != nil {
-			log.Fatalf("erro ao remover coluna code da tabela erbs: %v", err)
-		}
-		log.Println("coluna code removida da tabela erbs")
-	}
+	migrateLegacyERBColumns(db)
 
 	log.Printf("conectado ao MySQL (banco: %s)", cfg.DBName)
 	return db
+}
+
+// migrateLegacyERBColumns ajusta tabelas "erbs" criadas com o contrato antigo
+// (operator, technology, city, state) para o contrato atual usado pelo app mobile.
+func migrateLegacyERBColumns(db *gorm.DB) {
+	migrator := db.Migrator()
+	legacy := false
+
+	migrateColumn := func(oldName, newName, copySQL string) {
+		if !migrator.HasColumn(&models.ERB{}, oldName) {
+			return
+		}
+		legacy = true
+		if migrator.HasColumn(&models.ERB{}, newName) && copySQL != "" {
+			if err := db.Exec(copySQL).Error; err != nil {
+				log.Printf("aviso: erro ao copiar coluna %s para %s: %v", oldName, newName, err)
+			}
+		}
+		if err := migrator.DropColumn(&models.ERB{}, oldName); err != nil {
+			log.Fatalf("erro ao remover coluna legada %s da tabela erbs: %v", oldName, err)
+		}
+		log.Printf("coluna legada %s removida da tabela erbs", oldName)
+	}
+
+	migrateColumn("name", "", "")
+	migrateColumn("operator", "operator_name", "UPDATE erbs SET operator_name = operator WHERE operator_name IS NULL OR operator_name = ''")
+	migrateColumn("technology", "technologies", "UPDATE erbs SET technologies = JSON_ARRAY(technology) WHERE technologies IS NULL OR JSON_LENGTH(technologies) = 0")
+	migrateColumn("city", "municipality", "UPDATE erbs SET municipality = city WHERE municipality IS NULL OR municipality = ''")
+	migrateColumn("state", "uf", "UPDATE erbs SET uf = UPPER(state) WHERE uf IS NULL OR uf = ''")
+
+	if legacy {
+		// Colunas antigas de coordenadas eram NOT NULL; no contrato atual são opcionais.
+		if err := db.Exec("ALTER TABLE erbs MODIFY COLUMN latitude DOUBLE NULL, MODIFY COLUMN longitude DOUBLE NULL").Error; err != nil {
+			log.Printf("aviso: erro ao tornar latitude/longitude opcionais: %v", err)
+		}
+	}
 }

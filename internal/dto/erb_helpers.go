@@ -3,21 +3,26 @@ package dto
 import "afl-plataforma-mobile-api/internal/models"
 
 func ERBToData(e *models.ERB) ERBData {
+	technologies := e.Technologies
+	if technologies == nil {
+		technologies = []string{}
+	}
 	return ERBData{
-		ID:         e.ID,
-		SiteID:     e.SiteID,
-		EndID:      e.EndID,
-		Name:       e.Name,
-		Operator:   e.Operator,
-		Technology: e.Technology,
-		Latitude:   e.Latitude,
-		Longitude:  e.Longitude,
-		Address:    e.Address,
-		City:       e.City,
-		State:      e.State,
-		Status:     e.Status,
-		CreatedAt:  e.CreatedAt,
-		UpdatedAt:  e.UpdatedAt,
+		ID:           e.ID,
+		Code:         e.Code,
+		SiteID:       e.SiteID,
+		EndID:        e.EndID,
+		OperatorName: e.OperatorName,
+		Technologies: technologies,
+		Status:       e.Status,
+		Municipality: e.Municipality,
+		UF:           e.UF,
+		Latitude:     e.Latitude,
+		Longitude:    e.Longitude,
+		Address:      e.Address,
+		Notes:        e.Notes,
+		CreatedAt:    e.CreatedAt,
+		UpdatedAt:    e.UpdatedAt,
 	}
 }
 

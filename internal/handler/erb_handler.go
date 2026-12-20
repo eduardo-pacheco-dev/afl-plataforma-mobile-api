@@ -2,7 +2,9 @@ package handler
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -18,7 +20,8 @@ type ERBRepository interface {
 	FindByID(id uint) (*models.ERB, error)
 	Update(erb *models.ERB) error
 	Delete(id uint) error
-	List(page, limit int) ([]models.ERB, int64, error)
+	ListCodesByUF(uf string) ([]string, error)
+	List(filter repository.ERBListFilter) ([]models.ERB, int64, error)
 }
 
 type ERBHandler struct {
@@ -29,37 +32,112 @@ func NewERBHandler(erbs ERBRepository) *ERBHandler {
 	return &ERBHandler{erbs: erbs}
 }
 
-var validTechnologies = map[string]bool{"2G": true, "3G": true, "4G": true, "5G": true}
-var validStatuses = map[string]bool{"active": true, "inactive": true, "maintenance": true}
+const erbCodeMaxRetries = 5
 
-func normalizeERBFields(siteID, endID, name, operator, technology, status, address, city, state string) (string, string, string, string, string, string, string, string, string) {
-	return strings.TrimSpace(siteID),
-		strings.TrimSpace(endID),
-		strings.TrimSpace(name),
-		strings.TrimSpace(operator),
-		strings.ToUpper(strings.TrimSpace(technology)),
-		strings.ToLower(strings.TrimSpace(status)),
-		strings.TrimSpace(address),
-		strings.TrimSpace(city),
-		strings.ToUpper(strings.TrimSpace(state))
+var validTechnologies = map[string]bool{"2G": true, "3G": true, "4G": true, "5G": true}
+
+var validUFs = map[string]bool{
+	"AC": true, "AL": true, "AP": true, "AM": true, "BA": true, "CE": true, "DF": true,
+	"ES": true, "GO": true, "MA": true, "MT": true, "MS": true, "MG": true, "PA": true,
+	"PB": true, "PR": true, "PE": true, "PI": true, "RJ": true, "RN": true, "RS": true,
+	"RO": true, "RR": true, "SC": true, "SP": true, "SE": true, "TO": true,
 }
 
-func validateERBFields(technology, status, state string) string {
-	if !validTechnologies[technology] {
-		return "campo 'technology' deve ser um de: 2G, 3G, 4G, 5G"
+// normalizeERBStatus aceita os valores canônicos e também os nomes usados pelo app mobile.
+func normalizeERBStatus(status string) (string, bool) {
+	switch strings.ToUpper(strings.TrimSpace(status)) {
+	case "":
+		return "", true
+	case "ACTIVE", "ATIVA":
+		return models.ERBStatusActive, true
+	case "MAINTENANCE", "MANUTENCAO", "MANUTENÇÃO":
+		return models.ERBStatusMaintenance, true
+	case "INACTIVE", "INATIVA":
+		return models.ERBStatusInactive, true
+	case "PLANNED", "PLANEJADA":
+		return models.ERBStatusPlanned, true
+	default:
+		return "", false
 	}
-	if status != "" && !validStatuses[status] {
-		return "campo 'status' deve ser um de: active, inactive, maintenance"
+}
+
+const invalidERBStatusMessage = "campo 'status' deve ser um de: active, maintenance, inactive, planned"
+
+func normalizeTechnologies(technologies []string) ([]string, string) {
+	if len(technologies) == 0 {
+		return nil, "campo 'technologies' deve conter ao menos uma tecnologia"
 	}
-	if len([]rune(state)) > 2 {
-		return "campo 'state' deve ter no máximo 2 caracteres"
+	seen := make(map[string]bool, len(technologies))
+	result := make([]string, 0, len(technologies))
+	for _, technology := range technologies {
+		value := strings.ToUpper(strings.TrimSpace(technology))
+		if !validTechnologies[value] {
+			return nil, "campo 'technologies' deve conter apenas: 2G, 3G, 4G, 5G"
+		}
+		if !seen[value] {
+			seen[value] = true
+			result = append(result, value)
+		}
 	}
-	return ""
+	sort.Strings(result)
+	return result, ""
+}
+
+// nextERBCode gera o próximo código no formato ERB-UF-0000, sequencial por UF.
+func nextERBCode(uf string, existingCodes []string) string {
+	state := strings.ToUpper(strings.TrimSpace(uf))
+	if state == "" {
+		state = "BR"
+	}
+	prefix := "ERB-" + state + "-"
+	highest := 0
+	for _, code := range existingCodes {
+		if !strings.HasPrefix(code, prefix) {
+			continue
+		}
+		if n, err := strconv.Atoi(strings.TrimPrefix(code, prefix)); err == nil && n > highest {
+			highest = n
+		}
+	}
+	return fmt.Sprintf("%s%04d", prefix, highest+1)
+}
+
+func normalizeERBRequest(siteID, endID, operatorName, status, municipality, uf, address, notes string, technologies []string) (*models.ERB, string) {
+	normalizedStatus, statusOK := normalizeERBStatus(status)
+	if !statusOK {
+		return nil, invalidERBStatusMessage
+	}
+	normalizedTechnologies, techMsg := normalizeTechnologies(technologies)
+	if techMsg != "" {
+		return nil, techMsg
+	}
+
+	normalizedUF := strings.ToUpper(strings.TrimSpace(uf))
+	if !validUFs[normalizedUF] {
+		return nil, "campo 'uf' deve ser uma UF válida (ex.: SP)"
+	}
+
+	return &models.ERB{
+		SiteID:       strings.TrimSpace(siteID),
+		EndID:        strings.ToUpper(strings.TrimSpace(endID)),
+		OperatorName: strings.TrimSpace(operatorName),
+		Technologies: normalizedTechnologies,
+		Status:       normalizedStatus,
+		Municipality: strings.TrimSpace(municipality),
+		UF:           normalizedUF,
+		Address:      strings.TrimSpace(address),
+		Notes:        strings.TrimSpace(notes),
+	}, ""
+}
+
+func applyCoordinates(erb *models.ERB, latitude, longitude *float64) {
+	erb.Latitude = latitude
+	erb.Longitude = longitude
 }
 
 // Create godoc
 // @Summary      Cadastra uma ERB
-// @Description  Cria uma nova Estação Rádio Base com os identificadores site_id e end_id.
+// @Description  Cria uma nova Estação Rádio Base. O código (code) é gerado automaticamente no formato ERB-UF-0000, sequencial por UF.
 // @Tags         ERBs
 // @Accept       json
 // @Produce      json
@@ -77,32 +155,41 @@ func (h *ERBHandler) Create(c *gin.Context) {
 		return
 	}
 
-	siteID, endID, name, operator, technology, status, address, city, state := normalizeERBFields(
-		req.SiteID, req.EndID, req.Name, req.Operator, req.Technology, req.Status, req.Address, req.City, req.State,
+	erb, msg := normalizeERBRequest(
+		req.SiteID, req.EndID, req.OperatorName, req.Status, req.Municipality, req.UF, req.Address, req.Notes, req.Technologies,
 	)
-	if status == "" {
-		status = "active"
-	}
-	if msg := validateERBFields(technology, status, state); msg != "" {
+	if msg != "" {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Success: false, Message: msg})
 		return
 	}
-
-	erb := &models.ERB{
-		SiteID:     siteID,
-		EndID:      endID,
-		Name:       name,
-		Operator:   operator,
-		Technology: technology,
-		Latitude:   *req.Latitude,
-		Longitude:  *req.Longitude,
-		Address:    address,
-		City:       city,
-		State:      state,
-		Status:     status,
+	if erb.Status == "" {
+		erb.Status = models.ERBStatusActive
 	}
-	if err := h.erbs.Create(erb); err != nil {
-		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Success: false, Message: "erro ao criar ERB"})
+	applyCoordinates(erb, req.Latitude, req.Longitude)
+
+	created := false
+	for attempt := 0; attempt < erbCodeMaxRetries; attempt++ {
+		codes, err := h.erbs.ListCodesByUF(erb.UF)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Success: false, Message: "erro ao gerar código da ERB"})
+			return
+		}
+		erb.ID = 0
+		erb.Code = nextERBCode(erb.UF, codes)
+
+		if err := h.erbs.Create(erb); err != nil {
+			if isDuplicateKeyError(err) {
+				continue
+			}
+			c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Success: false, Message: "erro ao criar ERB"})
+			return
+		}
+		created = true
+		break
+	}
+
+	if !created {
+		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Success: false, Message: "não foi possível gerar um código único para a ERB"})
 		return
 	}
 
@@ -115,13 +202,18 @@ func (h *ERBHandler) Create(c *gin.Context) {
 
 // List godoc
 // @Summary      Lista ERBs
-// @Description  Lista ERBs cadastradas com paginação.
+// @Description  Lista ERBs cadastradas com paginação, busca textual e filtros por status, UF e tecnologia.
 // @Tags         ERBs
 // @Produce      json
 // @Security     BearerAuth
-// @Param        page  query int false "Página" default(1) minimum(1)
-// @Param        limit query int false "Itens por página" default(10) minimum(1) maximum(100)
+// @Param        page       query int false "Página" default(1) minimum(1)
+// @Param        limit      query int false "Itens por página" default(10) minimum(1) maximum(100)
+// @Param        q          query string false "Busca por código, Site ID, End ID, operadora, município ou UF"
+// @Param        status     query string false "Filtra por status" Enums(active, maintenance, inactive, planned)
+// @Param        uf         query string false "Filtra por UF" example(SP)
+// @Param        technology query string false "Filtra por tecnologia" Enums(2G, 3G, 4G, 5G)
 // @Success      200 {object} dto.ERBsResponse
+// @Failure      400 {object} dto.ErrorResponse
 // @Failure      401 {object} dto.ErrorResponse
 // @Failure      500 {object} dto.ErrorResponse
 // @Router       /erbs [get]
@@ -138,7 +230,32 @@ func (h *ERBHandler) List(c *gin.Context) {
 		limit = 100
 	}
 
-	erbs, total, err := h.erbs.List(page, limit)
+	status, statusOK := normalizeERBStatus(c.Query("status"))
+	if !statusOK {
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Success: false, Message: invalidERBStatusMessage})
+		return
+	}
+
+	uf := strings.ToUpper(strings.TrimSpace(c.Query("uf")))
+	if uf != "" && !validUFs[uf] {
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Success: false, Message: "campo 'uf' deve ser uma UF válida (ex.: SP)"})
+		return
+	}
+
+	technology := strings.ToUpper(strings.TrimSpace(c.Query("technology")))
+	if technology != "" && !validTechnologies[technology] {
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Success: false, Message: "campo 'technology' deve ser um de: 2G, 3G, 4G, 5G"})
+		return
+	}
+
+	erbs, total, err := h.erbs.List(repository.ERBListFilter{
+		Page:       page,
+		Limit:      limit,
+		Query:      strings.TrimSpace(c.Query("q")),
+		Status:     status,
+		UF:         uf,
+		Technology: technology,
+	})
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Success: false, Message: "erro ao listar ERBs"})
 		return
@@ -188,7 +305,7 @@ func (h *ERBHandler) Get(c *gin.Context) {
 
 // Update godoc
 // @Summary      Atualiza uma ERB
-// @Description  Atualiza os dados de uma ERB.
+// @Description  Atualiza os dados de uma ERB. O código (code) é gerado na criação e não pode ser alterado.
 // @Tags         ERBs
 // @Accept       json
 // @Produce      json
@@ -213,10 +330,10 @@ func (h *ERBHandler) Update(c *gin.Context) {
 		return
 	}
 
-	siteID, endID, name, operator, technology, status, address, city, state := normalizeERBFields(
-		req.SiteID, req.EndID, req.Name, req.Operator, req.Technology, req.Status, req.Address, req.City, req.State,
+	normalized, msg := normalizeERBRequest(
+		req.SiteID, req.EndID, req.OperatorName, req.Status, req.Municipality, req.UF, req.Address, req.Notes, req.Technologies,
 	)
-	if msg := validateERBFields(technology, status, state); msg != "" {
+	if msg != "" {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Success: false, Message: msg})
 		return
 	}
@@ -231,19 +348,23 @@ func (h *ERBHandler) Update(c *gin.Context) {
 		return
 	}
 
-	erb.SiteID = siteID
-	erb.EndID = endID
-	erb.Name = name
-	erb.Operator = operator
-	erb.Technology = technology
-	erb.Latitude = *req.Latitude
-	erb.Longitude = *req.Longitude
-	erb.Address = address
-	erb.City = city
-	erb.State = state
-	if status != "" {
-		erb.Status = status
+	erb.SiteID = normalized.SiteID
+	erb.EndID = normalized.EndID
+	erb.OperatorName = normalized.OperatorName
+	erb.Technologies = normalized.Technologies
+	if normalized.Status != "" {
+		erb.Status = normalized.Status
 	}
+	erb.Municipality = normalized.Municipality
+	erb.UF = normalized.UF
+	if req.Latitude != nil {
+		erb.Latitude = req.Latitude
+	}
+	if req.Longitude != nil {
+		erb.Longitude = req.Longitude
+	}
+	erb.Address = normalized.Address
+	erb.Notes = normalized.Notes
 
 	if err := h.erbs.Update(erb); err != nil {
 		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Success: false, Message: "erro ao atualizar ERB"})

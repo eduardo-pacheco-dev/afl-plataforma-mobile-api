@@ -5,7 +5,7 @@ import "time"
 type SignupRequest struct {
 	Name     string `json:"name" binding:"required,min=2,max=120" example:"Maria Silva"`
 	Email    string `json:"email" binding:"required,max=190" example:"maria@exemplo.com"`
-	Password string `json:"password" binding:"required,min=6,max=72" example:"secret123"`
+	Password string `json:"password" binding:"required,min=8,max=72" example:"secret123"`
 }
 
 type LoginRequest struct {
@@ -47,7 +47,7 @@ type UpdateUserRequest struct {
 
 type ChangePasswordRequest struct {
 	CurrentPassword string `json:"current_password" binding:"required" example:"secret123"`
-	NewPassword     string `json:"new_password" binding:"required,min=6,max=72" example:"newsecret123"`
+	NewPassword     string `json:"new_password" binding:"required,min=8,max=72" example:"newsecret123"`
 }
 
 type MessageResponse struct {
