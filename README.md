@@ -64,6 +64,41 @@ go run ./cmd/api
 | PUT | `/api/v1/users/me` | Bearer | Atualiza nome e e-mail do usuário autenticado |
 | PUT | `/api/v1/users/me/password` | Bearer | Altera a senha do usuário autenticado |
 | GET | `/api/v1/users` | Bearer | Lista usuários (`page`, `limit`) |
+| POST | `/api/v1/erbs` | Bearer | Cadastra uma ERB |
+| GET | `/api/v1/erbs` | Bearer | Lista ERBs (`page`, `limit`) |
+| GET | `/api/v1/erbs/{id}` | Bearer | Busca ERB por ID |
+| PUT | `/api/v1/erbs/{id}` | Bearer | Atualiza ERB |
+| DELETE | `/api/v1/erbs/{id}` | Bearer | Remove ERB |
+
+### ERBs (Estações Rádio Base)
+
+Campos:
+
+| Campo | Obrigatório | Descrição |
+|---|---|---|
+| `code` | gerado | Código único gerado automaticamente pela API no formato `ERB-XXXXXXXX` (8 hexadecimais). Não pode ser enviado nem alterado |
+| `site_id` | sim | Site ID — código de identificação do site (até 50 caracteres) |
+| `end_id` | sim | End ID — código de identificação da estação (até 50 caracteres) |
+| `name` | sim | Nome da estação (2 a 120 caracteres) |
+| `operator` | sim | Operadora |
+| `technology` | sim | `2G`, `3G`, `4G` ou `5G` (normalizado em maiúsculas) |
+| `latitude` | sim | Entre -90 e 90 |
+| `longitude` | sim | Entre -180 e 180 |
+| `address` | não | Endereço |
+| `city` | não | Cidade |
+| `state` | não | UF (até 2 caracteres, normalizada em maiúsculas) |
+| `status` | não | `active` (padrão), `inactive` ou `maintenance` |
+
+Exemplo:
+
+```bash
+curl -X POST http://localhost:8080/api/v1/erbs \
+  -H "Authorization: Bearer <TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{"site_id":"SITE-SP-0001","end_id":"END-SP-0001","name":"Estação Paulista","operator":"Claro","technology":"4G","latitude":-23.561684,"longitude":-46.655981,"address":"Av. Paulista, 1000","city":"São Paulo","state":"SP"}'
+```
+
+O `code` retornado na criação é gerado pela API (ex.: `ERB-3F9A2C1B`) e permanece o mesmo em atualizações; se um `code` for enviado no body, ele é ignorado. No `PUT`, `status` omitido mantém o valor atual.
 
 ### Exemplo rápido
 
@@ -107,7 +142,7 @@ Não precisam de banco de dados. Os testes unitários cobrem:
 
 - `internal/utils` — geração/validação de JWT (expirado, segredo errado, algoritmo não HMAC) e hash/verificação de senha com bcrypt
 - `internal/middleware` — autenticação via header `Authorization` (`Bearer`, token puro, formato inválido, token inválido)
-- `internal/handler` — signup, login, perfil (`GET`/`PUT /users/me`), troca de senha e listagem paginada, incluindo casos de sucesso, validação e erros de repositório (com repositório fake em memória)
+- `internal/handler` — signup, login, perfil (`GET`/`PUT /users/me`), troca de senha, listagem paginada e CRUD de ERBs, incluindo casos de sucesso, validação e erros de repositório (com repositórios fake em memória)
 
 ### Integração
 
@@ -126,6 +161,7 @@ Sobem a API completa (`router.New` + MySQL real via GORM) em um `httptest.Server
 - perfil: consulta, conflito de e-mail, atualização e login com o novo e-mail
 - troca de senha com validação da senha antiga e login com a nova senha
 - listagem paginada
+- CRUD completo de ERBs: autenticação obrigatória, criação com código gerado automaticamente (e único entre ERBs), persistência de `site_id`/`end_id`, busca por ID, paginação, atualização preservando o `code`, remoção e 404 após remoção
 
 > Os testes de integração não rodam com `go test ./...` por causa da build tag `integration`; exigem o MySQL local configurado no `.env`.
 
@@ -147,7 +183,7 @@ swag init -g cmd/api/main.go -o docs --parseInternal
 │   ├── config/                  # Carregamento de configuração (.env)
 │   ├── database/                # Conexão e migrations (GORM/MySQL)
 │   ├── dto/                     # Structs de request/response
-│   ├── handler/                 # Handlers HTTP
+│   ├── handler/                 # Handlers HTTP (auth, users, erbs)
 │   ├── middleware/              # Middleware de autenticação JWT
 │   ├── models/                  # Modelos do banco
 │   ├── repository/              # Acesso a dados

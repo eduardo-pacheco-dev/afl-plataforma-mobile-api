@@ -41,9 +41,11 @@ func TestMain(m *testing.M) {
 	testDB = database.Connect(cfg)
 
 	// Garante estado limpo mesmo se uma execução anterior falhou.
-	if err := testDB.Exec("DELETE FROM users").Error; err != nil {
-		fmt.Fprintf(os.Stderr, "erro ao limpar banco de teste: %v\n", err)
-		os.Exit(1)
+	for _, table := range []string{"erbs", "users"} {
+		if err := testDB.Exec("DELETE FROM " + table).Error; err != nil {
+			fmt.Fprintf(os.Stderr, "erro ao limpar tabela %s do banco de teste: %v\n", table, err)
+			os.Exit(1)
+		}
 	}
 
 	testServer = httptest.NewServer(router.New(cfg, testDB))

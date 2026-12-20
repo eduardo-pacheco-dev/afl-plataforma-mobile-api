@@ -124,6 +124,291 @@ const docTemplate = `{
                 }
             }
         },
+        "/erbs": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Lista ERBs cadastradas com paginação.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "ERBs"
+                ],
+                "summary": "Lista ERBs",
+                "parameters": [
+                    {
+                        "minimum": 1,
+                        "type": "integer",
+                        "default": 1,
+                        "description": "Página",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "maximum": 100,
+                        "minimum": 1,
+                        "type": "integer",
+                        "default": 10,
+                        "description": "Itens por página",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ERBsResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Cria uma nova Estação Rádio Base. O código (code) é gerado automaticamente pela API no formato ERB-XXXXXXXX.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "ERBs"
+                ],
+                "summary": "Cadastra uma ERB",
+                "parameters": [
+                    {
+                        "description": "Dados da ERB",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.CreateERBRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ERBResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/erbs/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "ERBs"
+                ],
+                "summary": "Busca uma ERB por ID",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "ID da ERB",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ERBResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Atualiza os dados de uma ERB. O código (code) é gerado automaticamente e não pode ser alterado.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "ERBs"
+                ],
+                "summary": "Atualiza uma ERB",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "ID da ERB",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Dados da ERB",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.UpdateERBRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ERBResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "ERBs"
+                ],
+                "summary": "Remove uma ERB",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "ID da ERB",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/dto.MessageResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/users": {
             "get": {
                 "security": [
@@ -381,6 +666,180 @@ const docTemplate = `{
                 }
             }
         },
+        "dto.CreateERBRequest": {
+            "type": "object",
+            "required": [
+                "end_id",
+                "latitude",
+                "longitude",
+                "name",
+                "operator",
+                "site_id",
+                "technology"
+            ],
+            "properties": {
+                "address": {
+                    "type": "string",
+                    "maxLength": 255,
+                    "example": "Av. Paulista, 1000"
+                },
+                "city": {
+                    "type": "string",
+                    "maxLength": 120,
+                    "example": "São Paulo"
+                },
+                "end_id": {
+                    "type": "string",
+                    "maxLength": 50,
+                    "example": "END-SP-0001"
+                },
+                "latitude": {
+                    "type": "number",
+                    "maximum": 90,
+                    "minimum": -90,
+                    "example": -23.561684
+                },
+                "longitude": {
+                    "type": "number",
+                    "maximum": 180,
+                    "minimum": -180,
+                    "example": -46.655981
+                },
+                "name": {
+                    "type": "string",
+                    "maxLength": 120,
+                    "minLength": 2,
+                    "example": "Estação Paulista"
+                },
+                "operator": {
+                    "type": "string",
+                    "maxLength": 80,
+                    "example": "Claro"
+                },
+                "site_id": {
+                    "type": "string",
+                    "maxLength": 50,
+                    "example": "SITE-SP-0001"
+                },
+                "state": {
+                    "type": "string",
+                    "example": "SP"
+                },
+                "status": {
+                    "description": "active, inactive ou maintenance",
+                    "type": "string",
+                    "example": "active"
+                },
+                "technology": {
+                    "description": "2G, 3G, 4G ou 5G",
+                    "type": "string",
+                    "example": "4G"
+                }
+            }
+        },
+        "dto.ERBData": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string",
+                    "example": "Av. Paulista, 1000"
+                },
+                "city": {
+                    "type": "string",
+                    "example": "São Paulo"
+                },
+                "code": {
+                    "type": "string",
+                    "example": "ERB-3F9A2C1B"
+                },
+                "created_at": {
+                    "type": "string",
+                    "example": "2026-01-01T12:00:00Z"
+                },
+                "end_id": {
+                    "type": "string",
+                    "example": "END-SP-0001"
+                },
+                "id": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "latitude": {
+                    "type": "number",
+                    "example": -23.561684
+                },
+                "longitude": {
+                    "type": "number",
+                    "example": -46.655981
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Estação Paulista"
+                },
+                "operator": {
+                    "type": "string",
+                    "example": "Claro"
+                },
+                "site_id": {
+                    "type": "string",
+                    "example": "SITE-SP-0001"
+                },
+                "state": {
+                    "type": "string",
+                    "example": "SP"
+                },
+                "status": {
+                    "type": "string",
+                    "example": "active"
+                },
+                "technology": {
+                    "type": "string",
+                    "example": "4G"
+                },
+                "updated_at": {
+                    "type": "string",
+                    "example": "2026-01-01T12:00:00Z"
+                }
+            }
+        },
+        "dto.ERBResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/dto.ERBData"
+                },
+                "message": {
+                    "type": "string",
+                    "example": "ERB criada com sucesso"
+                },
+                "success": {
+                    "type": "boolean",
+                    "example": true
+                }
+            }
+        },
+        "dto.ERBsResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.ERBData"
+                    }
+                },
+                "message": {
+                    "type": "string",
+                    "example": "ERBs listadas com sucesso"
+                },
+                "meta": {
+                    "$ref": "#/definitions/dto.Pagination"
+                },
+                "success": {
+                    "type": "boolean",
+                    "example": true
+                }
+            }
+        },
         "dto.ErrorResponse": {
             "type": "object",
             "properties": {
@@ -465,6 +924,76 @@ const docTemplate = `{
                     "maxLength": 72,
                     "minLength": 6,
                     "example": "secret123"
+                }
+            }
+        },
+        "dto.UpdateERBRequest": {
+            "type": "object",
+            "required": [
+                "end_id",
+                "latitude",
+                "longitude",
+                "name",
+                "operator",
+                "site_id",
+                "technology"
+            ],
+            "properties": {
+                "address": {
+                    "type": "string",
+                    "maxLength": 255,
+                    "example": "Av. Paulista, 1000"
+                },
+                "city": {
+                    "type": "string",
+                    "maxLength": 120,
+                    "example": "São Paulo"
+                },
+                "end_id": {
+                    "type": "string",
+                    "maxLength": 50,
+                    "example": "END-SP-0001"
+                },
+                "latitude": {
+                    "type": "number",
+                    "maximum": 90,
+                    "minimum": -90,
+                    "example": -23.561684
+                },
+                "longitude": {
+                    "type": "number",
+                    "maximum": 180,
+                    "minimum": -180,
+                    "example": -46.655981
+                },
+                "name": {
+                    "type": "string",
+                    "maxLength": 120,
+                    "minLength": 2,
+                    "example": "Estação Paulista"
+                },
+                "operator": {
+                    "type": "string",
+                    "maxLength": 80,
+                    "example": "Claro"
+                },
+                "site_id": {
+                    "type": "string",
+                    "maxLength": 50,
+                    "example": "SITE-SP-0001"
+                },
+                "state": {
+                    "type": "string",
+                    "example": "SP"
+                },
+                "status": {
+                    "description": "active, inactive ou maintenance",
+                    "type": "string",
+                    "example": "maintenance"
+                },
+                "technology": {
+                    "type": "string",
+                    "example": "5G"
                 }
             }
         },

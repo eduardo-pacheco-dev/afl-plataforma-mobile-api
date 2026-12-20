@@ -33,6 +33,137 @@ definitions:
     - current_password
     - new_password
     type: object
+  dto.CreateERBRequest:
+    properties:
+      address:
+        example: Av. Paulista, 1000
+        maxLength: 255
+        type: string
+      city:
+        example: São Paulo
+        maxLength: 120
+        type: string
+      end_id:
+        example: END-SP-0001
+        maxLength: 50
+        type: string
+      latitude:
+        example: -23.561684
+        maximum: 90
+        minimum: -90
+        type: number
+      longitude:
+        example: -46.655981
+        maximum: 180
+        minimum: -180
+        type: number
+      name:
+        example: Estação Paulista
+        maxLength: 120
+        minLength: 2
+        type: string
+      operator:
+        example: Claro
+        maxLength: 80
+        type: string
+      site_id:
+        example: SITE-SP-0001
+        maxLength: 50
+        type: string
+      state:
+        example: SP
+        type: string
+      status:
+        description: active, inactive ou maintenance
+        example: active
+        type: string
+      technology:
+        description: 2G, 3G, 4G ou 5G
+        example: 4G
+        type: string
+    required:
+    - end_id
+    - latitude
+    - longitude
+    - name
+    - operator
+    - site_id
+    - technology
+    type: object
+  dto.ERBData:
+    properties:
+      address:
+        example: Av. Paulista, 1000
+        type: string
+      city:
+        example: São Paulo
+        type: string
+      code:
+        example: ERB-3F9A2C1B
+        type: string
+      created_at:
+        example: "2026-01-01T12:00:00Z"
+        type: string
+      end_id:
+        example: END-SP-0001
+        type: string
+      id:
+        example: 1
+        type: integer
+      latitude:
+        example: -23.561684
+        type: number
+      longitude:
+        example: -46.655981
+        type: number
+      name:
+        example: Estação Paulista
+        type: string
+      operator:
+        example: Claro
+        type: string
+      site_id:
+        example: SITE-SP-0001
+        type: string
+      state:
+        example: SP
+        type: string
+      status:
+        example: active
+        type: string
+      technology:
+        example: 4G
+        type: string
+      updated_at:
+        example: "2026-01-01T12:00:00Z"
+        type: string
+    type: object
+  dto.ERBResponse:
+    properties:
+      data:
+        $ref: '#/definitions/dto.ERBData'
+      message:
+        example: ERB criada com sucesso
+        type: string
+      success:
+        example: true
+        type: boolean
+    type: object
+  dto.ERBsResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/dto.ERBData'
+        type: array
+      message:
+        example: ERBs listadas com sucesso
+        type: string
+      meta:
+        $ref: '#/definitions/dto.Pagination'
+      success:
+        example: true
+        type: boolean
+    type: object
   dto.ErrorResponse:
     properties:
       message:
@@ -95,6 +226,62 @@ definitions:
     - email
     - name
     - password
+    type: object
+  dto.UpdateERBRequest:
+    properties:
+      address:
+        example: Av. Paulista, 1000
+        maxLength: 255
+        type: string
+      city:
+        example: São Paulo
+        maxLength: 120
+        type: string
+      end_id:
+        example: END-SP-0001
+        maxLength: 50
+        type: string
+      latitude:
+        example: -23.561684
+        maximum: 90
+        minimum: -90
+        type: number
+      longitude:
+        example: -46.655981
+        maximum: 180
+        minimum: -180
+        type: number
+      name:
+        example: Estação Paulista
+        maxLength: 120
+        minLength: 2
+        type: string
+      operator:
+        example: Claro
+        maxLength: 80
+        type: string
+      site_id:
+        example: SITE-SP-0001
+        maxLength: 50
+        type: string
+      state:
+        example: SP
+        type: string
+      status:
+        description: active, inactive ou maintenance
+        example: maintenance
+        type: string
+      technology:
+        example: 5G
+        type: string
+    required:
+    - end_id
+    - latitude
+    - longitude
+    - name
+    - operator
+    - site_id
+    - technology
     type: object
   dto.UpdateUserRequest:
     properties:
@@ -233,6 +420,191 @@ paths:
       summary: Cadastro de usuário
       tags:
       - Auth
+  /erbs:
+    get:
+      description: Lista ERBs cadastradas com paginação.
+      parameters:
+      - default: 1
+        description: Página
+        in: query
+        minimum: 1
+        name: page
+        type: integer
+      - default: 10
+        description: Itens por página
+        in: query
+        maximum: 100
+        minimum: 1
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.ERBsResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Lista ERBs
+      tags:
+      - ERBs
+    post:
+      consumes:
+      - application/json
+      description: Cria uma nova Estação Rádio Base. O código (code) é gerado automaticamente
+        pela API no formato ERB-XXXXXXXX.
+      parameters:
+      - description: Dados da ERB
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CreateERBRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/dto.ERBResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Cadastra uma ERB
+      tags:
+      - ERBs
+  /erbs/{id}:
+    delete:
+      parameters:
+      - description: ID da ERB
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.MessageResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Remove uma ERB
+      tags:
+      - ERBs
+    get:
+      parameters:
+      - description: ID da ERB
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.ERBResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Busca uma ERB por ID
+      tags:
+      - ERBs
+    put:
+      consumes:
+      - application/json
+      description: Atualiza os dados de uma ERB. O código (code) é gerado automaticamente
+        e não pode ser alterado.
+      parameters:
+      - description: ID da ERB
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Dados da ERB
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.UpdateERBRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.ERBResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Atualiza uma ERB
+      tags:
+      - ERBs
   /users:
     get:
       description: Lista usuários cadastrados com paginação.
