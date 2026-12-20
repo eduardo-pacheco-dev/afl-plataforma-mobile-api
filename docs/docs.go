@@ -415,6 +415,209 @@ const docTemplate = `{
                 }
             }
         },
+        "/profiles/me": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Profiles"
+                ],
+                "summary": "Retorna o perfil do usuário autenticado",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ProfileResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Profiles"
+                ],
+                "summary": "Atualiza o perfil do usuário autenticado",
+                "parameters": [
+                    {
+                        "description": "Dados do perfil",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.UpdateProfileRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ProfileResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Cria o perfil (dados complementares) do usuário autenticado. Cada usuário possui no máximo um perfil.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Profiles"
+                ],
+                "summary": "Cria o perfil do usuário autenticado",
+                "parameters": [
+                    {
+                        "description": "Dados do perfil",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.CreateProfileRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ProfileResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Profiles"
+                ],
+                "summary": "Remove o perfil do usuário autenticado",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/dto.MessageResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/users": {
             "get": {
                 "security": [
@@ -888,6 +1091,74 @@ const docTemplate = `{
                 }
             }
         },
+        "dto.CreateProfileRequest": {
+            "type": "object",
+            "required": [
+                "phone"
+            ],
+            "properties": {
+                "avatar_url": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "example": "https://exemplo.com/avatar.png"
+                },
+                "bio": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "example": "Engenheiro de telecomunicações"
+                },
+                "birth_date": {
+                    "description": "formato YYYY-MM-DD",
+                    "type": "string",
+                    "maxLength": 10,
+                    "example": "1990-05-15"
+                },
+                "city": {
+                    "type": "string",
+                    "maxLength": 120,
+                    "example": "São Paulo"
+                },
+                "complement": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "example": "Apto 101"
+                },
+                "document": {
+                    "type": "string",
+                    "maxLength": 30,
+                    "example": "123.456.789-00"
+                },
+                "neighborhood": {
+                    "type": "string",
+                    "maxLength": 120,
+                    "example": "Bela Vista"
+                },
+                "number": {
+                    "type": "string",
+                    "maxLength": 20,
+                    "example": "1000"
+                },
+                "phone": {
+                    "type": "string",
+                    "maxLength": 30,
+                    "example": "(11) 99999-9999"
+                },
+                "state": {
+                    "description": "UF com 2 letras",
+                    "type": "string",
+                    "example": "SP"
+                },
+                "street": {
+                    "type": "string",
+                    "maxLength": 150,
+                    "example": "Av. Paulista"
+                },
+                "zip_code": {
+                    "type": "string",
+                    "example": "01310-100"
+                }
+            }
+        },
         "dto.ERBData": {
             "type": "object",
             "properties": {
@@ -1047,6 +1318,91 @@ const docTemplate = `{
                 }
             }
         },
+        "dto.ProfileData": {
+            "type": "object",
+            "properties": {
+                "avatar_url": {
+                    "type": "string",
+                    "example": "https://exemplo.com/avatar.png"
+                },
+                "bio": {
+                    "type": "string",
+                    "example": "Engenheiro de telecomunicações"
+                },
+                "birth_date": {
+                    "type": "string",
+                    "example": "1990-05-15"
+                },
+                "city": {
+                    "type": "string",
+                    "example": "São Paulo"
+                },
+                "complement": {
+                    "type": "string",
+                    "example": "Apto 101"
+                },
+                "created_at": {
+                    "type": "string",
+                    "example": "2026-01-01T12:00:00Z"
+                },
+                "document": {
+                    "type": "string",
+                    "example": "123.456.789-00"
+                },
+                "id": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "neighborhood": {
+                    "type": "string",
+                    "example": "Bela Vista"
+                },
+                "number": {
+                    "type": "string",
+                    "example": "1000"
+                },
+                "phone": {
+                    "type": "string",
+                    "example": "(11) 99999-9999"
+                },
+                "state": {
+                    "type": "string",
+                    "example": "SP"
+                },
+                "street": {
+                    "type": "string",
+                    "example": "Av. Paulista"
+                },
+                "updated_at": {
+                    "type": "string",
+                    "example": "2026-01-01T12:00:00Z"
+                },
+                "user_id": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "zip_code": {
+                    "type": "string",
+                    "example": "01310-100"
+                }
+            }
+        },
+        "dto.ProfileResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/dto.ProfileData"
+                },
+                "message": {
+                    "type": "string",
+                    "example": "Perfil salvo com sucesso"
+                },
+                "success": {
+                    "type": "boolean",
+                    "example": true
+                }
+            }
+        },
         "dto.SignupRequest": {
             "type": "object",
             "required": [
@@ -1141,6 +1497,74 @@ const docTemplate = `{
                 "technology": {
                     "type": "string",
                     "example": "5G"
+                }
+            }
+        },
+        "dto.UpdateProfileRequest": {
+            "type": "object",
+            "required": [
+                "phone"
+            ],
+            "properties": {
+                "avatar_url": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "example": "https://exemplo.com/avatar.png"
+                },
+                "bio": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "example": "Engenheiro de telecomunicações"
+                },
+                "birth_date": {
+                    "description": "formato YYYY-MM-DD",
+                    "type": "string",
+                    "maxLength": 10,
+                    "example": "1990-05-15"
+                },
+                "city": {
+                    "type": "string",
+                    "maxLength": 120,
+                    "example": "São Paulo"
+                },
+                "complement": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "example": "Apto 101"
+                },
+                "document": {
+                    "type": "string",
+                    "maxLength": 30,
+                    "example": "123.456.789-00"
+                },
+                "neighborhood": {
+                    "type": "string",
+                    "maxLength": 120,
+                    "example": "Bela Vista"
+                },
+                "number": {
+                    "type": "string",
+                    "maxLength": 20,
+                    "example": "1000"
+                },
+                "phone": {
+                    "type": "string",
+                    "maxLength": 30,
+                    "example": "(11) 98888-8888"
+                },
+                "state": {
+                    "description": "UF com 2 letras",
+                    "type": "string",
+                    "example": "SP"
+                },
+                "street": {
+                    "type": "string",
+                    "maxLength": 150,
+                    "example": "Av. Paulista"
+                },
+                "zip_code": {
+                    "type": "string",
+                    "example": "01310-100"
                 }
             }
         },

@@ -46,7 +46,7 @@ func Connect(cfg *config.Config) *gorm.DB {
 		log.Fatalf("erro ao conectar no banco %s: %v", cfg.DBName, err)
 	}
 
-	if err := db.AutoMigrate(&models.User{}, &models.ERB{}); err != nil {
+	if err := db.AutoMigrate(&models.User{}, &models.ERB{}, &models.Profile{}); err != nil {
 		log.Fatalf("erro ao executar migrations: %v", err)
 	}
 

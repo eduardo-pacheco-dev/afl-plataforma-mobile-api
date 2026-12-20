@@ -90,6 +90,59 @@ definitions:
     - site_id
     - technology
     type: object
+  dto.CreateProfileRequest:
+    properties:
+      avatar_url:
+        example: https://exemplo.com/avatar.png
+        maxLength: 500
+        type: string
+      bio:
+        example: Engenheiro de telecomunicações
+        maxLength: 500
+        type: string
+      birth_date:
+        description: formato YYYY-MM-DD
+        example: "1990-05-15"
+        maxLength: 10
+        type: string
+      city:
+        example: São Paulo
+        maxLength: 120
+        type: string
+      complement:
+        example: Apto 101
+        maxLength: 100
+        type: string
+      document:
+        example: 123.456.789-00
+        maxLength: 30
+        type: string
+      neighborhood:
+        example: Bela Vista
+        maxLength: 120
+        type: string
+      number:
+        example: "1000"
+        maxLength: 20
+        type: string
+      phone:
+        example: (11) 99999-9999
+        maxLength: 30
+        type: string
+      state:
+        description: UF com 2 letras
+        example: SP
+        type: string
+      street:
+        example: Av. Paulista
+        maxLength: 150
+        type: string
+      zip_code:
+        example: 01310-100
+        type: string
+    required:
+    - phone
+    type: object
   dto.ERBData:
     properties:
       address:
@@ -203,6 +256,68 @@ definitions:
         example: 42
         type: integer
     type: object
+  dto.ProfileData:
+    properties:
+      avatar_url:
+        example: https://exemplo.com/avatar.png
+        type: string
+      bio:
+        example: Engenheiro de telecomunicações
+        type: string
+      birth_date:
+        example: "1990-05-15"
+        type: string
+      city:
+        example: São Paulo
+        type: string
+      complement:
+        example: Apto 101
+        type: string
+      created_at:
+        example: "2026-01-01T12:00:00Z"
+        type: string
+      document:
+        example: 123.456.789-00
+        type: string
+      id:
+        example: 1
+        type: integer
+      neighborhood:
+        example: Bela Vista
+        type: string
+      number:
+        example: "1000"
+        type: string
+      phone:
+        example: (11) 99999-9999
+        type: string
+      state:
+        example: SP
+        type: string
+      street:
+        example: Av. Paulista
+        type: string
+      updated_at:
+        example: "2026-01-01T12:00:00Z"
+        type: string
+      user_id:
+        example: 1
+        type: integer
+      zip_code:
+        example: 01310-100
+        type: string
+    type: object
+  dto.ProfileResponse:
+    properties:
+      data:
+        $ref: '#/definitions/dto.ProfileData'
+      message:
+        example: Perfil salvo com sucesso
+        type: string
+      success:
+        example: true
+        type: boolean
+    type: object
   dto.SignupRequest:
     properties:
       email:
@@ -279,6 +394,59 @@ definitions:
     - operator
     - site_id
     - technology
+    type: object
+  dto.UpdateProfileRequest:
+    properties:
+      avatar_url:
+        example: https://exemplo.com/avatar.png
+        maxLength: 500
+        type: string
+      bio:
+        example: Engenheiro de telecomunicações
+        maxLength: 500
+        type: string
+      birth_date:
+        description: formato YYYY-MM-DD
+        example: "1990-05-15"
+        maxLength: 10
+        type: string
+      city:
+        example: São Paulo
+        maxLength: 120
+        type: string
+      complement:
+        example: Apto 101
+        maxLength: 100
+        type: string
+      document:
+        example: 123.456.789-00
+        maxLength: 30
+        type: string
+      neighborhood:
+        example: Bela Vista
+        maxLength: 120
+        type: string
+      number:
+        example: "1000"
+        maxLength: 20
+        type: string
+      phone:
+        example: (11) 98888-8888
+        maxLength: 30
+        type: string
+      state:
+        description: UF com 2 letras
+        example: SP
+        type: string
+      street:
+        example: Av. Paulista
+        maxLength: 150
+        type: string
+      zip_code:
+        example: 01310-100
+        type: string
+    required:
+    - phone
     type: object
   dto.UpdateUserRequest:
     properties:
@@ -615,6 +783,135 @@ paths:
       summary: Atualiza uma ERB
       tags:
       - ERBs
+  /profiles/me:
+    delete:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.MessageResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Remove o perfil do usuário autenticado
+      tags:
+      - Profiles
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.ProfileResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Retorna o perfil do usuário autenticado
+      tags:
+      - Profiles
+    post:
+      consumes:
+      - application/json
+      description: Cria o perfil (dados complementares) do usuário autenticado. Cada
+        usuário possui no máximo um perfil.
+      parameters:
+      - description: Dados do perfil
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CreateProfileRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/dto.ProfileResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Cria o perfil do usuário autenticado
+      tags:
+      - Profiles
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: Dados do perfil
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.UpdateProfileRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.ProfileResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Atualiza o perfil do usuário autenticado
+      tags:
+      - Profiles
   /users:
     get:
       description: Lista usuários cadastrados com paginação e filtro opcional por

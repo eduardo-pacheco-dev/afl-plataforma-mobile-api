@@ -22,10 +22,12 @@ func New(cfg *config.Config, db *gorm.DB) *gin.Engine {
 	jwtManager := utils.NewJWTManager(cfg.JWTSecret, cfg.JWTExpiresIn)
 	userRepo := repository.NewUserRepository(db)
 	erbRepo := repository.NewERBRepository(db)
+	profileRepo := repository.NewProfileRepository(db)
 
 	authHandler := handler.NewAuthHandler(userRepo, jwtManager)
 	userHandler := handler.NewUserHandler(userRepo)
 	erbHandler := handler.NewERBHandler(erbRepo)
+	profileHandler := handler.NewProfileHandler(profileRepo)
 	authMiddleware := middleware.Auth(jwtManager)
 	adminMiddleware := middleware.RequireAdmin(userRepo)
 
@@ -67,6 +69,15 @@ func New(cfg *config.Config, db *gorm.DB) *gin.Engine {
 			erbs.GET("/:id", erbHandler.Get)
 			erbs.PUT("/:id", erbHandler.Update)
 			erbs.DELETE("/:id", erbHandler.Delete)
+		}
+
+		profiles := api.Group("/profiles")
+		profiles.Use(authMiddleware)
+		{
+			profiles.POST("/me", profileHandler.Create)
+			profiles.GET("/me", profileHandler.Get)
+			profiles.PUT("/me", profileHandler.Update)
+			profiles.DELETE("/me", profileHandler.Delete)
 		}
 	}
 

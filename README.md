@@ -74,6 +74,37 @@ go run ./cmd/api
 | GET | `/api/v1/erbs/{id}` | Bearer | Busca ERB por ID |
 | PUT | `/api/v1/erbs/{id}` | Bearer | Atualiza ERB |
 | DELETE | `/api/v1/erbs/{id}` | Bearer | Remove ERB |
+| POST | `/api/v1/profiles/me` | Bearer | Cria o perfil do usuário autenticado (409 se já existir) |
+| GET | `/api/v1/profiles/me` | Bearer | Retorna o perfil do usuário autenticado (404 se não existir) |
+| PUT | `/api/v1/profiles/me` | Bearer | Atualiza o perfil do usuário autenticado |
+| DELETE | `/api/v1/profiles/me` | Bearer | Remove o perfil do usuário autenticado |
+
+### Perfil do usuário
+
+Cada usuário possui no máximo um perfil (relação 1:1, `user_id` único), com dados complementares ao cadastro:
+
+| Campo | Obrigatório | Descrição |
+|---|---|---|
+| `phone` | sim | Telefone (até 30 caracteres) |
+| `document` | não | Documento, ex.: CPF (até 30 caracteres) |
+| `birth_date` | não | Data de nascimento no formato `YYYY-MM-DD` |
+| `avatar_url` | não | URL do avatar (até 500 caracteres) |
+| `bio` | não | Biografia (até 500 caracteres) |
+| `street`, `number`, `complement`, `neighborhood` | não | Endereço |
+| `city` | não | Cidade (até 120 caracteres) |
+| `state` | não | UF com 2 letras (normalizada em maiúsculas) |
+| `zip_code` | não | CEP (até 10 caracteres) |
+
+Os campos são normalizados com trim; `state` em maiúsculas. Remover o perfil não remove o usuário.
+
+Exemplo:
+
+```bash
+curl -X POST http://localhost:8080/api/v1/profiles/me \
+  -H "Authorization: Bearer <TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{"phone":"(11) 99999-9999","document":"123.456.789-00","birth_date":"1990-05-15","city":"São Paulo","state":"SP","zip_code":"01310-100"}'
+```
 
 ### Fluxo de aprovação de usuários
 
@@ -155,7 +186,7 @@ Não precisam de banco de dados. Os testes unitários cobrem:
 
 - `internal/utils` — geração/validação de JWT (expirado, segredo errado, algoritmo não HMAC) e hash/verificação de senha com bcrypt
 - `internal/middleware` — autenticação via header `Authorization` (`Bearer`, token puro, formato inválido, token inválido) e restrição de administrador (`RequireAdmin`)
-- `internal/handler` — signup (status `pending`), login (bloqueio por status), perfil (`GET`/`PUT /users/me`), troca de senha, aprovação/rejeição, listagem paginada com filtro de status e CRUD de ERBs, incluindo casos de sucesso, validação e erros de repositório (com repositórios fake em memória)
+- `internal/handler` — signup (status `pending`), login (bloqueio por status), perfil (`GET`/`PUT /users/me`), troca de senha, aprovação/rejeição, listagem paginada com filtro de status, CRUD de ERBs e CRUD de profile (`/profiles/me`), incluindo casos de sucesso, validação e erros de repositório (com repositórios fake em memória)
 
 ### Integração
 
@@ -176,6 +207,7 @@ Sobem a API completa (`router.New` + MySQL real via GORM) em um `httptest.Server
 - troca de senha com validação da senha antiga e login com a nova senha
 - listagem paginada
 - CRUD completo de ERBs: autenticação obrigatória, criação e persistência de `site_id`/`end_id`, busca por ID, paginação, atualização, remoção e 404 após remoção
+- CRUD de profile (`/profiles/me`): autenticação obrigatória, criação/consulta/atualização/remoção, perfil duplicado (409), validações, isolamento entre usuários e persistência de `user_id` único
 
 > Os testes de integração não rodam com `go test ./...` por causa da build tag `integration`; exigem o MySQL local configurado no `.env`.
 
