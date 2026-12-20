@@ -27,6 +27,7 @@ func userRouter(h *UserHandler, userID uint) *gin.Engine {
 	group.PUT("/me/password", h.ChangePassword)
 	group.PUT("/:id/approve", h.Approve)
 	group.PUT("/:id/reject", h.Reject)
+	group.PUT("/:id/role", h.SetRole)
 	group.GET("", h.List)
 	return r
 }
@@ -43,7 +44,7 @@ func TestMeSuccess(t *testing.T) {
 	}
 	var resp dto.UserResponse
 	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
-		t.Fatalf("resposta inválida: %v", err)
+		t.Fatalf("resposta invÃ¡lida: %v", err)
 	}
 	if !resp.Success || resp.Data.ID != user.ID || resp.Data.Email != "maria@exemplo.com" {
 		t.Fatalf("resposta inesperada: %+v", resp)
@@ -51,7 +52,7 @@ func TestMeSuccess(t *testing.T) {
 }
 
 func TestMeErrors(t *testing.T) {
-	t.Run("sem usuário no contexto", func(t *testing.T) {
+	t.Run("sem usuÃ¡rio no contexto", func(t *testing.T) {
 		h := NewUserHandler(newFakeUserRepo())
 		r := userRouter(h, 0)
 		w := performJSONRequest(t, r, http.MethodGet, "/users/me", nil, nil)
@@ -60,7 +61,7 @@ func TestMeErrors(t *testing.T) {
 		}
 	})
 
-	t.Run("usuário não encontrado", func(t *testing.T) {
+	t.Run("usuÃ¡rio nÃ£o encontrado", func(t *testing.T) {
 		h := NewUserHandler(newFakeUserRepo())
 		r := userRouter(h, 99)
 		w := performJSONRequest(t, r, http.MethodGet, "/users/me", nil, nil)
@@ -69,7 +70,7 @@ func TestMeErrors(t *testing.T) {
 		}
 	})
 
-	t.Run("erro no repositório", func(t *testing.T) {
+	t.Run("erro no repositÃ³rio", func(t *testing.T) {
 		repo := newFakeUserRepo()
 		repo.findErr = errors.New("falha")
 		h := NewUserHandler(repo)
@@ -98,22 +99,22 @@ func TestUpdateMeSuccess(t *testing.T) {
 	var resp dto.UserResponse
 	_ = json.Unmarshal(w.Body.Bytes(), &resp)
 	if resp.Data.Name != "Maria Souza" || resp.Data.Email != "maria.souza@exemplo.com" {
-		t.Fatalf("dados não atualizados corretamente: %+v", resp.Data)
+		t.Fatalf("dados nÃ£o atualizados corretamente: %+v", resp.Data)
 	}
 	stored := repo.users[user.ID]
 	if stored.Name != "Maria Souza" || stored.Email != "maria.souza@exemplo.com" {
-		t.Fatalf("repositório não reflete atualização: %+v", stored)
+		t.Fatalf("repositÃ³rio nÃ£o reflete atualizaÃ§Ã£o: %+v", stored)
 	}
 	if stored.Password != "hash" {
-		t.Fatal("senha não deveria ser alterada ao atualizar perfil")
+		t.Fatal("senha nÃ£o deveria ser alterada ao atualizar perfil")
 	}
 }
 
 func TestUpdateMeErrors(t *testing.T) {
-	t.Run("email já cadastrado", func(t *testing.T) {
+	t.Run("email jÃ¡ cadastrado", func(t *testing.T) {
 		repo := newFakeUserRepo()
 		user := repo.add(models.User{Name: "Maria", Email: "maria@exemplo.com", Password: "hash"})
-		repo.add(models.User{Name: "João", Email: "joao@exemplo.com", Password: "hash"})
+		repo.add(models.User{Name: "JoÃ£o", Email: "joao@exemplo.com", Password: "hash"})
 		h := NewUserHandler(repo)
 		r := userRouter(h, user.ID)
 
@@ -125,7 +126,7 @@ func TestUpdateMeErrors(t *testing.T) {
 		}
 	})
 
-	t.Run("body inválido", func(t *testing.T) {
+	t.Run("body invÃ¡lido", func(t *testing.T) {
 		repo := newFakeUserRepo()
 		user := repo.add(models.User{Name: "Maria", Email: "maria@exemplo.com", Password: "hash"})
 		h := NewUserHandler(repo)
@@ -139,7 +140,7 @@ func TestUpdateMeErrors(t *testing.T) {
 		}
 	})
 
-	t.Run("sem usuário no contexto", func(t *testing.T) {
+	t.Run("sem usuÃ¡rio no contexto", func(t *testing.T) {
 		h := NewUserHandler(newFakeUserRepo())
 		r := userRouter(h, 0)
 		w := performJSONRequest(t, r, http.MethodPut, "/users/me", map[string]string{
@@ -150,7 +151,7 @@ func TestUpdateMeErrors(t *testing.T) {
 		}
 	})
 
-	t.Run("usuário não encontrado", func(t *testing.T) {
+	t.Run("usuÃ¡rio nÃ£o encontrado", func(t *testing.T) {
 		h := NewUserHandler(newFakeUserRepo())
 		r := userRouter(h, 99)
 		w := performJSONRequest(t, r, http.MethodPut, "/users/me", map[string]string{
@@ -209,10 +210,10 @@ func TestChangePasswordSuccess(t *testing.T) {
 	}
 	stored := repo.users[user.ID]
 	if !utils.CheckPassword(stored.Password, "newsecret123") {
-		t.Fatal("nova senha não foi salva corretamente")
+		t.Fatal("nova senha nÃ£o foi salva corretamente")
 	}
 	if utils.CheckPassword(stored.Password, "secret123") {
-		t.Fatal("senha antiga ainda é válida")
+		t.Fatal("senha antiga ainda Ã© vÃ¡lida")
 	}
 }
 
@@ -236,7 +237,7 @@ func TestChangePasswordErrors(t *testing.T) {
 		}
 	})
 
-	t.Run("nova senha igual à atual", func(t *testing.T) {
+	t.Run("nova senha igual Ã  atual", func(t *testing.T) {
 		repo, user := newRepoWithUser()
 		h := NewUserHandler(repo)
 		r := userRouter(h, user.ID)
@@ -248,7 +249,7 @@ func TestChangePasswordErrors(t *testing.T) {
 		}
 	})
 
-	t.Run("body inválido", func(t *testing.T) {
+	t.Run("body invÃ¡lido", func(t *testing.T) {
 		repo, user := newRepoWithUser()
 		h := NewUserHandler(repo)
 		r := userRouter(h, user.ID)
@@ -260,7 +261,7 @@ func TestChangePasswordErrors(t *testing.T) {
 		}
 	})
 
-	t.Run("usuário não encontrado", func(t *testing.T) {
+	t.Run("usuÃ¡rio nÃ£o encontrado", func(t *testing.T) {
 		h := NewUserHandler(newFakeUserRepo())
 		r := userRouter(h, 99)
 		w := performJSONRequest(t, r, http.MethodPut, "/users/me/password", map[string]string{
@@ -284,7 +285,7 @@ func TestChangePasswordErrors(t *testing.T) {
 		}
 	})
 
-	t.Run("sem usuário no contexto", func(t *testing.T) {
+	t.Run("sem usuÃ¡rio no contexto", func(t *testing.T) {
 		h := NewUserHandler(newFakeUserRepo())
 		r := userRouter(h, 0)
 		w := performJSONRequest(t, r, http.MethodPut, "/users/me/password", map[string]string{
@@ -304,7 +305,7 @@ func TestListUsers(t *testing.T) {
 	h := NewUserHandler(repo)
 	r := userRouter(h, 1)
 
-	t.Run("paginação padrão", func(t *testing.T) {
+	t.Run("paginaÃ§Ã£o padrÃ£o", func(t *testing.T) {
 		w := performJSONRequest(t, r, http.MethodGet, "/users", nil, nil)
 		if w.Code != http.StatusOK {
 			t.Fatalf("esperado 200, obtido %d", w.Code)
@@ -316,7 +317,7 @@ func TestListUsers(t *testing.T) {
 		}
 	})
 
-	t.Run("paginação customizada", func(t *testing.T) {
+	t.Run("paginaÃ§Ã£o customizada", func(t *testing.T) {
 		w := performJSONRequest(t, r, http.MethodGet, "/users?page=2&limit=2", nil, nil)
 		var resp dto.UsersResponse
 		_ = json.Unmarshal(w.Body.Bytes(), &resp)
@@ -325,7 +326,7 @@ func TestListUsers(t *testing.T) {
 		}
 	})
 
-	t.Run("parâmetros inválidos usam padrão", func(t *testing.T) {
+	t.Run("parÃ¢metros invÃ¡lidos usam padrÃ£o", func(t *testing.T) {
 		w := performJSONRequest(t, r, http.MethodGet, "/users?page=-1&limit=999", nil, nil)
 		var resp dto.UsersResponse
 		_ = json.Unmarshal(w.Body.Bytes(), &resp)
@@ -349,16 +350,16 @@ func TestListUsers(t *testing.T) {
 		var resp dto.UsersResponse
 		_ = json.Unmarshal(w.Body.Bytes(), &resp)
 		if resp.Meta.Total != 2 || len(resp.Data) != 2 {
-			t.Fatalf("esperado 2 usuários pendentes, obtido %+v", resp)
+			t.Fatalf("esperado 2 usuÃ¡rios pendentes, obtido %+v", resp)
 		}
 		for _, u := range resp.Data {
 			if u.Status != "pending" {
-				t.Errorf("usuário fora do filtro: %+v", u)
+				t.Errorf("usuÃ¡rio fora do filtro: %+v", u)
 			}
 		}
 	})
 
-	t.Run("status inválido", func(t *testing.T) {
+	t.Run("status invÃ¡lido", func(t *testing.T) {
 		repoErr := newFakeUserRepo()
 		hErr := NewUserHandler(repoErr)
 		rErr := userRouter(hErr, 1)
@@ -368,7 +369,7 @@ func TestListUsers(t *testing.T) {
 		}
 	})
 
-	t.Run("erro no repositório", func(t *testing.T) {
+	t.Run("erro no repositÃ³rio", func(t *testing.T) {
 		repoErr := newFakeUserRepo()
 		repoErr.listErr = errors.New("falha")
 		hErr := NewUserHandler(repoErr)
@@ -394,14 +395,14 @@ func TestUserApprove(t *testing.T) {
 		var resp dto.UserResponse
 		_ = json.Unmarshal(w.Body.Bytes(), &resp)
 		if resp.Data.Status != "active" || resp.Data.ID != user.ID {
-			t.Fatalf("usuário não foi aprovado: %+v", resp.Data)
+			t.Fatalf("usuÃ¡rio nÃ£o foi aprovado: %+v", resp.Data)
 		}
 		if repo.users[user.ID].Status != "active" {
-			t.Fatal("status não foi persistido no repositório")
+			t.Fatal("status nÃ£o foi persistido no repositÃ³rio")
 		}
 	})
 
-	t.Run("id inválido", func(t *testing.T) {
+	t.Run("id invÃ¡lido", func(t *testing.T) {
 		h := NewUserHandler(newFakeUserRepo())
 		r := userRouter(h, 1)
 		w := performJSONRequest(t, r, http.MethodPut, "/users/abc/approve", nil, nil)
@@ -410,7 +411,7 @@ func TestUserApprove(t *testing.T) {
 		}
 	})
 
-	t.Run("não encontrado", func(t *testing.T) {
+	t.Run("nÃ£o encontrado", func(t *testing.T) {
 		h := NewUserHandler(newFakeUserRepo())
 		r := userRouter(h, 1)
 		w := performJSONRequest(t, r, http.MethodPut, "/users/99/approve", nil, nil)
@@ -419,7 +420,7 @@ func TestUserApprove(t *testing.T) {
 		}
 	})
 
-	t.Run("erro no repositório", func(t *testing.T) {
+	t.Run("erro no repositÃ³rio", func(t *testing.T) {
 		repo := newFakeUserRepo()
 		repo.add(models.User{Name: "Maria", Email: "maria@exemplo.com", Password: "hash", Status: "pending"})
 		repo.updateErr = errors.New("falha")
@@ -446,14 +447,14 @@ func TestUserReject(t *testing.T) {
 		var resp dto.UserResponse
 		_ = json.Unmarshal(w.Body.Bytes(), &resp)
 		if resp.Data.Status != "rejected" || resp.Data.ID != user.ID {
-			t.Fatalf("usuário não foi rejeitado: %+v", resp.Data)
+			t.Fatalf("usuÃ¡rio nÃ£o foi rejeitado: %+v", resp.Data)
 		}
 		if repo.users[user.ID].Status != "rejected" {
-			t.Fatal("status não foi persistido no repositório")
+			t.Fatal("status nÃ£o foi persistido no repositÃ³rio")
 		}
 	})
 
-	t.Run("não é possível rejeitar admin", func(t *testing.T) {
+	t.Run("nÃ£o Ã© possÃ­vel rejeitar admin", func(t *testing.T) {
 		repo := newFakeUserRepo()
 		repo.add(models.User{Name: "Admin", Email: "admin@exemplo.com", Password: "hash", Status: "active", Role: "admin"})
 		h := NewUserHandler(repo)
@@ -463,11 +464,11 @@ func TestUserReject(t *testing.T) {
 			t.Fatalf("esperado 400, obtido %d: %s", w.Code, w.Body.String())
 		}
 		if repo.users[1].Status != "active" {
-			t.Fatal("status do admin não deveria mudar")
+			t.Fatal("status do admin nÃ£o deveria mudar")
 		}
 	})
 
-	t.Run("id inválido", func(t *testing.T) {
+	t.Run("id invÃ¡lido", func(t *testing.T) {
 		h := NewUserHandler(newFakeUserRepo())
 		r := userRouter(h, 1)
 		w := performJSONRequest(t, r, http.MethodPut, "/users/abc/reject", nil, nil)
@@ -476,7 +477,7 @@ func TestUserReject(t *testing.T) {
 		}
 	})
 
-	t.Run("não encontrado", func(t *testing.T) {
+	t.Run("nÃ£o encontrado", func(t *testing.T) {
 		h := NewUserHandler(newFakeUserRepo())
 		r := userRouter(h, 1)
 		w := performJSONRequest(t, r, http.MethodPut, "/users/99/reject", nil, nil)
@@ -485,7 +486,7 @@ func TestUserReject(t *testing.T) {
 		}
 	})
 
-	t.Run("erro no repositório", func(t *testing.T) {
+	t.Run("erro no repositÃ³rio", func(t *testing.T) {
 		repo := newFakeUserRepo()
 		repo.add(models.User{Name: "Maria", Email: "maria@exemplo.com", Password: "hash", Status: "pending"})
 		repo.updateErr = errors.New("falha")
@@ -494,6 +495,80 @@ func TestUserReject(t *testing.T) {
 		w := performJSONRequest(t, r, http.MethodPut, "/users/1/reject", nil, nil)
 		if w.Code != http.StatusInternalServerError {
 			t.Fatalf("esperado 500, obtido %d", w.Code)
+		}
+	})
+}
+
+
+func TestUserSetRole(t *testing.T) {
+	t.Run("admin promove usuario comum", func(t *testing.T) {
+		repo := newFakeUserRepo()
+		admin := repo.add(models.User{Name: "Admin", Email: "admin@exemplo.com", Password: "hash", Status: "active", Role: "admin"})
+		user := repo.add(models.User{Name: "Maria", Email: "maria@exemplo.com", Password: "hash", Status: "active", Role: "user"})
+		h := NewUserHandler(repo)
+		r := userRouter(h, admin.ID)
+
+		w := performJSONRequest(t, r, http.MethodPut, "/users/2/role", map[string]string{"role": "admin"}, nil)
+		if w.Code != http.StatusOK {
+			t.Fatalf("esperado 200, obtido %d: %s", w.Code, w.Body.String())
+		}
+		var resp dto.UserResponse
+		_ = json.Unmarshal(w.Body.Bytes(), &resp)
+		if resp.Data.Role != "admin" || resp.Data.ID != user.ID {
+			t.Fatalf("role nao atualizada: %+v", resp.Data)
+		}
+		if repo.users[user.ID].Role != "admin" {
+			t.Fatal("role nao persistida")
+		}
+	})
+
+	t.Run("role invalida", func(t *testing.T) {
+		repo := newFakeUserRepo()
+		admin := repo.add(models.User{Name: "Admin", Email: "admin@exemplo.com", Password: "hash", Status: "active", Role: "admin"})
+		repo.add(models.User{Name: "Maria", Email: "maria@exemplo.com", Password: "hash", Status: "active", Role: "user"})
+		h := NewUserHandler(repo)
+		r := userRouter(h, admin.ID)
+		w := performJSONRequest(t, r, http.MethodPut, "/users/2/role", map[string]string{"role": "owner"}, nil)
+		if w.Code != http.StatusBadRequest {
+			t.Fatalf("esperado 400, obtido %d: %s", w.Code, w.Body.String())
+		}
+	})
+
+	t.Run("nao pode remover proprio papel de admin", func(t *testing.T) {
+		repo := newFakeUserRepo()
+		admin := repo.add(models.User{Name: "Admin", Email: "admin@exemplo.com", Password: "hash", Status: "active", Role: "admin"})
+		h := NewUserHandler(repo)
+		r := userRouter(h, admin.ID)
+		w := performJSONRequest(t, r, http.MethodPut, "/users/1/role", map[string]string{"role": "user"}, nil)
+		if w.Code != http.StatusBadRequest {
+			t.Fatalf("esperado 400, obtido %d: %s", w.Code, w.Body.String())
+		}
+		if repo.users[1].Role != "admin" {
+			t.Fatal("admin nao deveria perder o proprio papel")
+		}
+	})
+
+	t.Run("usuario nao encontrado", func(t *testing.T) {
+		repo := newFakeUserRepo()
+		admin := repo.add(models.User{Name: "Admin", Email: "admin@exemplo.com", Password: "hash", Status: "active", Role: "admin"})
+		h := NewUserHandler(repo)
+		r := userRouter(h, admin.ID)
+		w := performJSONRequest(t, r, http.MethodPut, "/users/99/role", map[string]string{"role": "admin"}, nil)
+		if w.Code != http.StatusNotFound {
+			t.Fatalf("esperado 404, obtido %d", w.Code)
+		}
+	})
+
+	t.Run("id invalido e body invalido", func(t *testing.T) {
+		repo := newFakeUserRepo()
+		admin := repo.add(models.User{Name: "Admin", Email: "admin@exemplo.com", Password: "hash", Status: "active", Role: "admin"})
+		h := NewUserHandler(repo)
+		r := userRouter(h, admin.ID)
+		if w := performJSONRequest(t, r, http.MethodPut, "/users/abc/role", map[string]string{"role": "admin"}, nil); w.Code != http.StatusBadRequest {
+			t.Fatalf("esperado 400 para id invalido, obtido %d", w.Code)
+		}
+		if w := performJSONRequest(t, r, http.MethodPut, "/users/1/role", map[string]string{}, nil); w.Code != http.StatusBadRequest {
+			t.Fatalf("esperado 400 para body invalido, obtido %d", w.Code)
 		}
 	})
 }

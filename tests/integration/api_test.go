@@ -431,6 +431,7 @@ func TestProtectedRoutesRequireValidToken(t *testing.T) {
 		{"GET /users sem token", http.MethodGet, "/api/v1/users", nil},
 		{"PUT /users/1/approve sem token", http.MethodPut, "/api/v1/users/1/approve", nil},
 		{"PUT /users/1/reject sem token", http.MethodPut, "/api/v1/users/1/reject", nil},
+		{"PUT /users/1/role sem token", http.MethodPut, "/api/v1/users/1/role", map[string]string{"role": "admin"}},
 	}
 
 	for _, tt := range tests {
@@ -605,5 +606,60 @@ func TestListUsersPagination(t *testing.T) {
 	}
 	if list.Data[0].Email != "user2@exemplo.com" || list.Data[1].Email != "user3@exemplo.com" {
 		t.Errorf("usuários da segunda página inesperados: %+v", list.Data)
+	}
+}
+func TestAdminRoleFlow(t *testing.T) {
+	resetUsers(t)
+	adminTok := adminToken(t)
+
+	user := signupUser(t, "Promovido", "promovido@exemplo.com", "secret123")
+	approveUser(t, adminTok, user.ID)
+
+	status, loginResp := loginUser(t, "promovido@exemplo.com", "secret123")
+	if status != http.StatusOK || loginResp.Data.Token == "" {
+		t.Fatalf("login deveria funcionar, obtido %d", status)
+	}
+	resp, body := doRequest(t, http.MethodPut, fmt.Sprintf("/api/v1/users/%d/role", user.ID), map[string]string{"role": "admin"}, loginResp.Data.Token)
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("nao-admin deveria receber 403, obtido %d: %s", resp.StatusCode, string(body))
+	}
+
+	resp, body = doRequest(t, http.MethodPut, fmt.Sprintf("/api/v1/users/%d/role", user.ID), map[string]string{"role": "admin"}, adminTok)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("promocao deveria retornar 200, obtido %d: %s", resp.StatusCode, string(body))
+	}
+	promoted := decode[dto.UserResponse](t, body)
+	if promoted.Data.Role != "admin" {
+		t.Fatalf("role deveria ser admin: %+v", promoted.Data)
+	}
+
+	resp, body = doRequest(t, http.MethodGet, "/api/v1/users?role=admin", nil, adminTok)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("listagem por role deveria retornar 200, obtido %d: %s", resp.StatusCode, string(body))
+	}
+	list := decode[dto.UsersResponse](t, body)
+	found := false
+	for _, u := range list.Data {
+		if u.Role != "admin" {
+			t.Fatalf("usuario fora do filtro role=admin: %+v", u)
+		}
+		if u.ID == promoted.Data.ID {
+			found = true
+		}
+	}
+	if !found || list.Meta.Total < 2 {
+		t.Fatalf("esperado usuario promovido na listagem de admins, total=%d found=%v", list.Meta.Total, found)
+	}
+
+	resp, _ = doRequest(t, http.MethodPut, fmt.Sprintf("/api/v1/users/%d/role", user.ID), map[string]string{"role": "owner"}, adminTok)
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("role invalida deveria retornar 400, obtido %d", resp.StatusCode)
+	}
+
+	var adminID uint
+	testDB.Raw("SELECT id FROM users WHERE email = ?", testCfg.AdminEmail).Scan(&adminID)
+	resp, body = doRequest(t, http.MethodPut, fmt.Sprintf("/api/v1/users/%d/role", adminID), map[string]string{"role": "user"}, adminTok)
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("auto-rebaixamento deveria retornar 400, obtido %d: %s", resp.StatusCode, string(body))
 	}
 }

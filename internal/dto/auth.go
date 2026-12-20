@@ -45,6 +45,10 @@ type UpdateUserRequest struct {
 	Email string `json:"email" binding:"required,max=190" example:"maria.souza@exemplo.com"`
 }
 
+type UpdateUserRoleRequest struct {
+	Role string `json:"role" binding:"required,oneof=user admin" example:"admin"` // user ou admin
+}
+
 type ChangePasswordRequest struct {
 	CurrentPassword string `json:"current_password" binding:"required" example:"secret123"`
 	NewPassword     string `json:"new_password" binding:"required,min=8,max=72" example:"newsecret123"`

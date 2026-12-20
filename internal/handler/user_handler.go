@@ -23,7 +23,7 @@ func NewUserHandler(users UserRepository) *UserHandler {
 }
 
 // Me godoc
-// @Summary      Dados do usuário autenticado
+// @Summary      Dados do usuÃ¡rio autenticado
 // @Tags         Users
 // @Produce      json
 // @Security     BearerAuth
@@ -34,29 +34,29 @@ func NewUserHandler(users UserRepository) *UserHandler {
 func (h *UserHandler) Me(c *gin.Context) {
 	userID, ok := getUserID(c)
 	if !ok {
-		c.JSON(http.StatusUnauthorized, dto.ErrorResponse{Success: false, Message: "usuário não autenticado"})
+		c.JSON(http.StatusUnauthorized, dto.ErrorResponse{Success: false, Message: "usuÃ¡rio nÃ£o autenticado"})
 		return
 	}
 
 	user, err := h.users.FindByID(userID)
 	if err != nil {
 		if errors.Is(err, repository.ErrUserNotFound) {
-			c.JSON(http.StatusNotFound, dto.ErrorResponse{Success: false, Message: "usuário não encontrado"})
+			c.JSON(http.StatusNotFound, dto.ErrorResponse{Success: false, Message: "usuÃ¡rio nÃ£o encontrado"})
 			return
 		}
-		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Success: false, Message: "erro ao buscar usuário"})
+		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Success: false, Message: "erro ao buscar usuÃ¡rio"})
 		return
 	}
 
 	c.JSON(http.StatusOK, dto.UserResponse{
 		Success: true,
-		Message: "Usuário carregado com sucesso",
+		Message: "UsuÃ¡rio carregado com sucesso",
 		Data:    dto.UserToData(user),
 	})
 }
 
 // UpdateMe godoc
-// @Summary      Atualiza dados do usuário autenticado
+// @Summary      Atualiza dados do usuÃ¡rio autenticado
 // @Tags         Users
 // @Accept       json
 // @Produce      json
@@ -71,7 +71,7 @@ func (h *UserHandler) Me(c *gin.Context) {
 func (h *UserHandler) UpdateMe(c *gin.Context) {
 	userID, ok := getUserID(c)
 	if !ok {
-		c.JSON(http.StatusUnauthorized, dto.ErrorResponse{Success: false, Message: "usuário não autenticado"})
+		c.JSON(http.StatusUnauthorized, dto.ErrorResponse{Success: false, Message: "usuÃ¡rio nÃ£o autenticado"})
 		return
 	}
 
@@ -91,10 +91,10 @@ func (h *UserHandler) UpdateMe(c *gin.Context) {
 	user, err := h.users.FindByID(userID)
 	if err != nil {
 		if errors.Is(err, repository.ErrUserNotFound) {
-			c.JSON(http.StatusNotFound, dto.ErrorResponse{Success: false, Message: "usuário não encontrado"})
+			c.JSON(http.StatusNotFound, dto.ErrorResponse{Success: false, Message: "usuÃ¡rio nÃ£o encontrado"})
 			return
 		}
-		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Success: false, Message: "erro ao buscar usuário"})
+		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Success: false, Message: "erro ao buscar usuÃ¡rio"})
 		return
 	}
 
@@ -105,7 +105,7 @@ func (h *UserHandler) UpdateMe(c *gin.Context) {
 			return
 		}
 		if exists {
-			c.JSON(http.StatusConflict, dto.ErrorResponse{Success: false, Message: "e-mail já cadastrado"})
+			c.JSON(http.StatusConflict, dto.ErrorResponse{Success: false, Message: "e-mail jÃ¡ cadastrado"})
 			return
 		}
 	}
@@ -114,22 +114,22 @@ func (h *UserHandler) UpdateMe(c *gin.Context) {
 	user.Email = req.Email
 	if err := h.users.Update(user); err != nil {
 		if isDuplicateKeyError(err) {
-			c.JSON(http.StatusConflict, dto.ErrorResponse{Success: false, Message: "e-mail já cadastrado"})
+			c.JSON(http.StatusConflict, dto.ErrorResponse{Success: false, Message: "e-mail jÃ¡ cadastrado"})
 			return
 		}
-		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Success: false, Message: "erro ao atualizar usuário"})
+		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Success: false, Message: "erro ao atualizar usuÃ¡rio"})
 		return
 	}
 
 	c.JSON(http.StatusOK, dto.UserResponse{
 		Success: true,
-		Message: "Usuário atualizado com sucesso",
+		Message: "UsuÃ¡rio atualizado com sucesso",
 		Data:    dto.UserToData(user),
 	})
 }
 
 // ChangePassword godoc
-// @Summary      Altera a senha do usuário autenticado
+// @Summary      Altera a senha do usuÃ¡rio autenticado
 // @Tags         Users
 // @Accept       json
 // @Produce      json
@@ -143,7 +143,7 @@ func (h *UserHandler) UpdateMe(c *gin.Context) {
 func (h *UserHandler) ChangePassword(c *gin.Context) {
 	userID, ok := getUserID(c)
 	if !ok {
-		c.JSON(http.StatusUnauthorized, dto.ErrorResponse{Success: false, Message: "usuário não autenticado"})
+		c.JSON(http.StatusUnauthorized, dto.ErrorResponse{Success: false, Message: "usuÃ¡rio nÃ£o autenticado"})
 		return
 	}
 
@@ -156,10 +156,10 @@ func (h *UserHandler) ChangePassword(c *gin.Context) {
 	user, err := h.users.FindByID(userID)
 	if err != nil {
 		if errors.Is(err, repository.ErrUserNotFound) {
-			c.JSON(http.StatusNotFound, dto.ErrorResponse{Success: false, Message: "usuário não encontrado"})
+			c.JSON(http.StatusNotFound, dto.ErrorResponse{Success: false, Message: "usuÃ¡rio nÃ£o encontrado"})
 			return
 		}
-		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Success: false, Message: "erro ao buscar usuário"})
+		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Success: false, Message: "erro ao buscar usuÃ¡rio"})
 		return
 	}
 
@@ -193,15 +193,21 @@ var validUserStatuses = map[string]bool{
 	models.UserStatusRejected: true,
 }
 
+var validUserRoles = map[string]bool{
+	models.UserRoleUser:  true,
+	models.UserRoleAdmin: true,
+}
+
 // List godoc
-// @Summary      Lista usuários
-// @Description  Lista usuários cadastrados com paginação e filtro opcional por status.
+// @Summary      Lista usuarios
+// @Description  Lista usuarios cadastrados com paginacao e filtros opcionais por status e role.
 // @Tags         Users
 // @Produce      json
 // @Security     BearerAuth
-// @Param        page   query int false "Página" default(1) minimum(1)
-// @Param        limit  query int false "Itens por página" default(10) minimum(1) maximum(100)
+// @Param        page   query int false "Pagina" default(1) minimum(1)
+// @Param        limit  query int false "Itens por pagina" default(10) minimum(1) maximum(100)
 // @Param        status query string false "Filtra por status" Enums(pending, active, rejected)
+// @Param        role   query string false "Filtra por papel" Enums(user, admin)
 // @Success      200 {object} dto.UsersResponse
 // @Failure      400 {object} dto.ErrorResponse
 // @Failure      401 {object} dto.ErrorResponse
@@ -226,7 +232,13 @@ func (h *UserHandler) List(c *gin.Context) {
 		return
 	}
 
-	users, total, err := h.users.List(page, limit, status)
+	role := strings.ToLower(strings.TrimSpace(c.Query("role")))
+	if role != "" && !validUserRoles[role] {
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Success: false, Message: "campo 'role' deve ser um de: user, admin"})
+		return
+	}
+
+	users, total, err := h.users.List(page, limit, status, role)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Success: false, Message: "erro ao listar usuários"})
 		return
@@ -234,19 +246,19 @@ func (h *UserHandler) List(c *gin.Context) {
 
 	c.JSON(http.StatusOK, dto.UsersResponse{
 		Success: true,
-		Message: "Usuários listados com sucesso",
+		Message: "UsuÃ¡rios listados com sucesso",
 		Data:    dto.UsersToData(users),
 		Meta:    dto.Pagination{Page: page, Limit: limit, Total: total},
 	})
 }
 
 // Approve godoc
-// @Summary      Aprova um usuário
-// @Description  Define o status do usuário como active, liberando o login. Apenas administradores.
+// @Summary      Aprova um usuÃ¡rio
+// @Description  Define o status do usuÃ¡rio como active, liberando o login. Apenas administradores.
 // @Tags         Users
 // @Produce      json
 // @Security     BearerAuth
-// @Param        id path int true "ID do usuário"
+// @Param        id path int true "ID do usuÃ¡rio"
 // @Success      200 {object} dto.UserResponse
 // @Failure      400 {object} dto.ErrorResponse
 // @Failure      401 {object} dto.ErrorResponse
@@ -255,16 +267,16 @@ func (h *UserHandler) List(c *gin.Context) {
 // @Failure      500 {object} dto.ErrorResponse
 // @Router       /users/{id}/approve [put]
 func (h *UserHandler) Approve(c *gin.Context) {
-	h.setStatus(c, models.UserStatusActive, "Usuário aprovado com sucesso")
+	h.setStatus(c, models.UserStatusActive, "UsuÃ¡rio aprovado com sucesso")
 }
 
 // Reject godoc
-// @Summary      Rejeita um usuário
-// @Description  Define o status do usuário como rejected, bloqueando o login. Apenas administradores.
+// @Summary      Rejeita um usuÃ¡rio
+// @Description  Define o status do usuÃ¡rio como rejected, bloqueando o login. Apenas administradores.
 // @Tags         Users
 // @Produce      json
 // @Security     BearerAuth
-// @Param        id path int true "ID do usuário"
+// @Param        id path int true "ID do usuÃ¡rio"
 // @Success      200 {object} dto.UserResponse
 // @Failure      400 {object} dto.ErrorResponse
 // @Failure      401 {object} dto.ErrorResponse
@@ -273,7 +285,70 @@ func (h *UserHandler) Approve(c *gin.Context) {
 // @Failure      500 {object} dto.ErrorResponse
 // @Router       /users/{id}/reject [put]
 func (h *UserHandler) Reject(c *gin.Context) {
-	h.setStatus(c, models.UserStatusRejected, "Usuário rejeitado com sucesso")
+	h.setStatus(c, models.UserStatusRejected, "UsuÃ¡rio rejeitado com sucesso")
+}
+
+// SetRole godoc
+// @Summary      Define o papel (role) de um usuÃ¡rio
+// @Description  Atualiza o papel do usuÃ¡rio para user ou admin. Apenas administradores.
+// @Tags         Users
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id path int true "ID do usuÃ¡rio"
+// @Param        request body dto.UpdateUserRoleRequest true "Novo papel"
+// @Success      200 {object} dto.UserResponse
+// @Failure      400 {object} dto.ErrorResponse
+// @Failure      401 {object} dto.ErrorResponse
+// @Failure      403 {object} dto.ErrorResponse
+// @Failure      404 {object} dto.ErrorResponse
+// @Failure      500 {object} dto.ErrorResponse
+// @Router       /users/{id}/role [put]
+func (h *UserHandler) SetRole(c *gin.Context) {
+	id, ok := parseIDParam(c)
+	if !ok {
+		return
+	}
+
+	var req dto.UpdateUserRoleRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Success: false, Message: validationMessage(err)})
+		return
+	}
+
+	req.Role = strings.ToLower(strings.TrimSpace(req.Role))
+	if !validUserRoles[req.Role] {
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Success: false, Message: "campo 'role' deve ser um de: user, admin"})
+		return
+	}
+
+	user, err := h.users.FindByID(id)
+	if err != nil {
+		if errors.Is(err, repository.ErrUserNotFound) {
+			c.JSON(http.StatusNotFound, dto.ErrorResponse{Success: false, Message: "usuÃ¡rio nÃ£o encontrado"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Success: false, Message: "erro ao buscar usuÃ¡rio"})
+		return
+	}
+
+	currentUserID, _ := getUserID(c)
+	if currentUserID == user.ID && user.Role == models.UserRoleAdmin && req.Role != models.UserRoleAdmin {
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Success: false, Message: "nÃ£o Ã© possÃ­vel remover o prÃ³prio papel de administrador"})
+		return
+	}
+
+	user.Role = req.Role
+	if err := h.users.Update(user); err != nil {
+		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Success: false, Message: "erro ao atualizar usuÃ¡rio"})
+		return
+	}
+
+	c.JSON(http.StatusOK, dto.UserResponse{
+		Success: true,
+		Message: "Papel do usuÃ¡rio atualizado com sucesso",
+		Data:    dto.UserToData(user),
+	})
 }
 
 func (h *UserHandler) setStatus(c *gin.Context, status, message string) {
@@ -285,21 +360,21 @@ func (h *UserHandler) setStatus(c *gin.Context, status, message string) {
 	user, err := h.users.FindByID(id)
 	if err != nil {
 		if errors.Is(err, repository.ErrUserNotFound) {
-			c.JSON(http.StatusNotFound, dto.ErrorResponse{Success: false, Message: "usuário não encontrado"})
+			c.JSON(http.StatusNotFound, dto.ErrorResponse{Success: false, Message: "usuÃ¡rio nÃ£o encontrado"})
 			return
 		}
-		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Success: false, Message: "erro ao buscar usuário"})
+		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Success: false, Message: "erro ao buscar usuÃ¡rio"})
 		return
 	}
 
 	if status == models.UserStatusRejected && user.Role == models.UserRoleAdmin {
-		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Success: false, Message: "não é possível rejeitar um administrador"})
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Success: false, Message: "nÃ£o Ã© possÃ­vel rejeitar um administrador"})
 		return
 	}
 
 	user.Status = status
 	if err := h.users.Update(user); err != nil {
-		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Success: false, Message: "erro ao atualizar usuário"})
+		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Success: false, Message: "erro ao atualizar usuÃ¡rio"})
 		return
 	}
 

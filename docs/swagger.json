@@ -661,20 +661,20 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Lista usuários cadastrados com paginação e filtro opcional por status.",
+                "description": "Lista usuarios cadastrados com paginacao e filtros opcionais por status e role.",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "Users"
                 ],
-                "summary": "Lista usuários",
+                "summary": "Lista usuarios",
                 "parameters": [
                     {
                         "minimum": 1,
                         "type": "integer",
                         "default": 1,
-                        "description": "Página",
+                        "description": "Pagina",
                         "name": "page",
                         "in": "query"
                     },
@@ -683,7 +683,7 @@
                         "minimum": 1,
                         "type": "integer",
                         "default": 10,
-                        "description": "Itens por página",
+                        "description": "Itens por pagina",
                         "name": "limit",
                         "in": "query"
                     },
@@ -696,6 +696,16 @@
                         "type": "string",
                         "description": "Filtra por status",
                         "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "user",
+                            "admin"
+                        ],
+                        "type": "string",
+                        "description": "Filtra por papel",
+                        "name": "role",
                         "in": "query"
                     }
                 ],
@@ -740,7 +750,7 @@
                 "tags": [
                     "Users"
                 ],
-                "summary": "Dados do usuário autenticado",
+                "summary": "Dados do usuÃ¡rio autenticado",
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -777,7 +787,7 @@
                 "tags": [
                     "Users"
                 ],
-                "summary": "Atualiza dados do usuário autenticado",
+                "summary": "Atualiza dados do usuÃ¡rio autenticado",
                 "parameters": [
                     {
                         "description": "Dados a atualizar",
@@ -839,7 +849,7 @@
                 "tags": [
                     "Users"
                 ],
-                "summary": "Altera a senha do usuário autenticado",
+                "summary": "Altera a senha do usuÃ¡rio autenticado",
                 "parameters": [
                     {
                         "description": "Senha atual e nova senha",
@@ -886,18 +896,18 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Define o status do usuário como active, liberando o login. Apenas administradores.",
+                "description": "Define o status do usuÃ¡rio como active, liberando o login. Apenas administradores.",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "Users"
                 ],
-                "summary": "Aprova um usuário",
+                "summary": "Aprova um usuÃ¡rio",
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "ID do usuário",
+                        "description": "ID do usuÃ¡rio",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -950,21 +960,97 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Define o status do usuário como rejected, bloqueando o login. Apenas administradores.",
+                "description": "Define o status do usuÃ¡rio como rejected, bloqueando o login. Apenas administradores.",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "Users"
                 ],
-                "summary": "Rejeita um usuário",
+                "summary": "Rejeita um usuÃ¡rio",
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "ID do usuário",
+                        "description": "ID do usuÃ¡rio",
                         "name": "id",
                         "in": "path",
                         "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/dto.UserResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/users/{id}/role": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Atualiza o papel do usuÃ¡rio para user ou admin. Apenas administradores.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Users"
+                ],
+                "summary": "Define o papel (role) de um usuÃ¡rio",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "ID do usuÃ¡rio",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Novo papel",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.UpdateUserRoleRequest"
+                        }
                     }
                 ],
                 "responses": {
@@ -1642,6 +1728,23 @@
                     "maxLength": 120,
                     "minLength": 2,
                     "example": "Maria Souza"
+                }
+            }
+        },
+        "dto.UpdateUserRoleRequest": {
+            "type": "object",
+            "required": [
+                "role"
+            ],
+            "properties": {
+                "role": {
+                    "description": "user ou admin",
+                    "type": "string",
+                    "enum": [
+                        "user",
+                        "admin"
+                    ],
+                    "example": "admin"
                 }
             }
         },

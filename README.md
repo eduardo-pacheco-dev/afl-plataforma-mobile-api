@@ -69,6 +69,7 @@ go run ./cmd/api
 | GET | `/api/v1/users` | Bearer | Lista usuários (`page`, `limit`, `status`) |
 | PUT | `/api/v1/users/{id}/approve` | Bearer + admin | Aprova usuário (`status = active`), liberando o login |
 | PUT | `/api/v1/users/{id}/reject` | Bearer + admin | Rejeita usuário (`status = rejected`), bloqueando o login |
+| PUT | `/api/v1/users/{id}/role` | Bearer + admin | Define o papel do usuário (`user` ou `admin`) |
 | POST | `/api/v1/erbs` | Bearer | Cadastra uma ERB (código gerado automaticamente) |
 | GET | `/api/v1/erbs` | Bearer | Lista ERBs (`page`, `limit`, `q`, `status`, `uf`, `technology`) |
 | GET | `/api/v1/erbs/{id}` | Bearer | Busca ERB por ID |

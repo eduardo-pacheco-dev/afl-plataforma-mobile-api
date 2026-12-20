@@ -116,13 +116,16 @@ func (f *fakeUserRepo) Update(user *models.User) error {
 	return nil
 }
 
-func (f *fakeUserRepo) List(page, limit int, status string) ([]models.User, int64, error) {
+func (f *fakeUserRepo) List(page, limit int, status, role string) ([]models.User, int64, error) {
 	if f.listErr != nil {
 		return nil, 0, f.listErr
 	}
 	all := make([]models.User, 0, len(f.users))
 	for _, u := range f.users {
 		if status != "" && u.Status != status {
+			continue
+		}
+		if role != "" && u.Role != role {
 			continue
 		}
 		all = append(all, *u)

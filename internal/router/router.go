@@ -1,12 +1,12 @@
 package router
 
 import (
+	"afl-plataforma-mobile-api/docs"
 	"afl-plataforma-mobile-api/internal/config"
 	"afl-plataforma-mobile-api/internal/handler"
 	"afl-plataforma-mobile-api/internal/middleware"
 	"afl-plataforma-mobile-api/internal/repository"
 	"afl-plataforma-mobile-api/internal/utils"
-	"afl-plataforma-mobile-api/docs"
 
 	"github.com/gin-gonic/gin"
 	swaggerfiles "github.com/swaggo/files"
@@ -59,6 +59,7 @@ func New(cfg *config.Config, db *gorm.DB) *gin.Engine {
 			users.PUT("/me/password", userHandler.ChangePassword)
 			users.PUT("/:id/approve", adminMiddleware, userHandler.Approve)
 			users.PUT("/:id/reject", adminMiddleware, userHandler.Reject)
+			users.PUT("/:id/role", adminMiddleware, userHandler.SetRole)
 		}
 
 		erbs := api.Group("/erbs")

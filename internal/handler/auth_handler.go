@@ -19,7 +19,7 @@ type UserRepository interface {
 	FindByID(id uint) (*models.User, error)
 	ExistsByEmail(email string) (bool, error)
 	Update(user *models.User) error
-	List(page, limit int, status string) ([]models.User, int64, error)
+	List(page, limit int, status, role string) ([]models.User, int64, error)
 }
 
 type AuthHandler struct {

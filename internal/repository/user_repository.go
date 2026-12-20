@@ -58,13 +58,16 @@ func (r *UserRepository) Update(user *models.User) error {
 	return r.db.Save(user).Error
 }
 
-func (r *UserRepository) List(page, limit int, status string) ([]models.User, int64, error) {
+func (r *UserRepository) List(page, limit int, status, role string) ([]models.User, int64, error) {
 	var users []models.User
 	var total int64
 
 	countQuery := r.db.Model(&models.User{})
 	if status != "" {
 		countQuery = countQuery.Where("status = ?", status)
+	}
+	if role != "" {
+		countQuery = countQuery.Where("role = ?", role)
 	}
 	if err := countQuery.Count(&total).Error; err != nil {
 		return nil, 0, err
@@ -74,6 +77,9 @@ func (r *UserRepository) List(page, limit int, status string) ([]models.User, in
 	listQuery := r.db.Order("id ASC").Limit(limit).Offset(offset)
 	if status != "" {
 		listQuery = listQuery.Where("status = ?", status)
+	}
+	if role != "" {
+		listQuery = listQuery.Where("role = ?", role)
 	}
 	if err := listQuery.Find(&users).Error; err != nil {
 		return nil, 0, err

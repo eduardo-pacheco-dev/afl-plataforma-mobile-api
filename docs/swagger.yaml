@@ -477,6 +477,18 @@ definitions:
     - email
     - name
     type: object
+  dto.UpdateUserRoleRequest:
+    properties:
+      role:
+        description: user ou admin
+        enum:
+        - user
+        - admin
+        example: admin
+        type: string
+    required:
+    - role
+    type: object
   dto.UserData:
     properties:
       created_at:
@@ -961,17 +973,17 @@ paths:
       - Profiles
   /users:
     get:
-      description: Lista usuários cadastrados com paginação e filtro opcional por
-        status.
+      description: Lista usuarios cadastrados com paginacao e filtros opcionais por
+        status e role.
       parameters:
       - default: 1
-        description: Página
+        description: Pagina
         in: query
         minimum: 1
         name: page
         type: integer
       - default: 10
-        description: Itens por página
+        description: Itens por pagina
         in: query
         maximum: 100
         minimum: 1
@@ -984,6 +996,13 @@ paths:
         - rejected
         in: query
         name: status
+        type: string
+      - description: Filtra por papel
+        enum:
+        - user
+        - admin
+        in: query
+        name: role
         type: string
       produces:
       - application/json
@@ -1006,15 +1025,15 @@ paths:
             $ref: '#/definitions/dto.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Lista usuários
+      summary: Lista usuarios
       tags:
       - Users
   /users/{id}/approve:
     put:
-      description: Define o status do usuário como active, liberando o login. Apenas
+      description: Define o status do usuÃ¡rio como active, liberando o login. Apenas
         administradores.
       parameters:
-      - description: ID do usuário
+      - description: ID do usuÃ¡rio
         in: path
         name: id
         required: true
@@ -1048,15 +1067,15 @@ paths:
             $ref: '#/definitions/dto.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Aprova um usuário
+      summary: Aprova um usuÃ¡rio
       tags:
       - Users
   /users/{id}/reject:
     put:
-      description: Define o status do usuário como rejected, bloqueando o login. Apenas
-        administradores.
+      description: Define o status do usuÃ¡rio como rejected, bloqueando o login.
+        Apenas administradores.
       parameters:
-      - description: ID do usuário
+      - description: ID do usuÃ¡rio
         in: path
         name: id
         required: true
@@ -1090,7 +1109,56 @@ paths:
             $ref: '#/definitions/dto.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Rejeita um usuário
+      summary: Rejeita um usuÃ¡rio
+      tags:
+      - Users
+  /users/{id}/role:
+    put:
+      consumes:
+      - application/json
+      description: Atualiza o papel do usuÃ¡rio para user ou admin. Apenas administradores.
+      parameters:
+      - description: ID do usuÃ¡rio
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Novo papel
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.UpdateUserRoleRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.UserResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Define o papel (role) de um usuÃ¡rio
       tags:
       - Users
   /users/me:
@@ -1112,7 +1180,7 @@ paths:
             $ref: '#/definitions/dto.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Dados do usuário autenticado
+      summary: Dados do usuÃ¡rio autenticado
       tags:
       - Users
     put:
@@ -1150,7 +1218,7 @@ paths:
             $ref: '#/definitions/dto.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Atualiza dados do usuário autenticado
+      summary: Atualiza dados do usuÃ¡rio autenticado
       tags:
       - Users
   /users/me/password:
@@ -1185,7 +1253,7 @@ paths:
             $ref: '#/definitions/dto.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Altera a senha do usuário autenticado
+      summary: Altera a senha do usuÃ¡rio autenticado
       tags:
       - Users
 securityDefinitions:
