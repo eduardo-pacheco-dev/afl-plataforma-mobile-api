@@ -34,14 +34,6 @@ func (r *ERBRepository) FindByID(id uint) (*models.ERB, error) {
 	return &erb, nil
 }
 
-func (r *ERBRepository) ExistsByCode(code string) (bool, error) {
-	var count int64
-	if err := r.db.Model(&models.ERB{}).Where("code = ?", code).Count(&count).Error; err != nil {
-		return false, err
-	}
-	return count > 0, nil
-}
-
 func (r *ERBRepository) Update(erb *models.ERB) error {
 	return r.db.Save(erb).Error
 }

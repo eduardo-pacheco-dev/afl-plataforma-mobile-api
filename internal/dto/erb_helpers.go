@@ -5,7 +5,6 @@ import "afl-plataforma-mobile-api/internal/models"
 func ERBToData(e *models.ERB) ERBData {
 	return ERBData{
 		ID:         e.ID,
-		Code:       e.Code,
 		SiteID:     e.SiteID,
 		EndID:      e.EndID,
 		Name:       e.Name,

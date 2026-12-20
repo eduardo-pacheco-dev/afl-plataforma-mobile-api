@@ -32,7 +32,6 @@ type UpdateERBRequest struct {
 
 type ERBData struct {
 	ID         uint      `json:"id" example:"1"`
-	Code       string    `json:"code" example:"ERB-3F9A2C1B"`
 	SiteID     string    `json:"site_id" example:"SITE-SP-0001"`
 	EndID      string    `json:"end_id" example:"END-SP-0001"`
 	Name       string    `json:"name" example:"Estação Paulista"`

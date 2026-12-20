@@ -9,15 +9,13 @@ import (
 )
 
 type fakeERBRepo struct {
-	erbs        map[uint]*models.ERB
-	nextID      uint
-	createErr   error
-	findErr     error
-	existsErr   error
-	existsQueue []bool
-	updateErr   error
-	deleteErr   error
-	listErr     error
+	erbs      map[uint]*models.ERB
+	nextID    uint
+	createErr error
+	findErr   error
+	updateErr error
+	deleteErr error
+	listErr   error
 }
 
 func newFakeERBRepo() *fakeERBRepo {
@@ -67,23 +65,6 @@ func (f *fakeERBRepo) FindByID(id uint) (*models.ERB, error) {
 	}
 	copied := *erb
 	return &copied, nil
-}
-
-func (f *fakeERBRepo) ExistsByCode(code string) (bool, error) {
-	if f.existsErr != nil {
-		return false, f.existsErr
-	}
-	if len(f.existsQueue) > 0 {
-		result := f.existsQueue[0]
-		f.existsQueue = f.existsQueue[1:]
-		return result, nil
-	}
-	for _, erb := range f.erbs {
-		if erb.Code == code {
-			return true, nil
-		}
-	}
-	return false, nil
 }
 
 func (f *fakeERBRepo) Update(erb *models.ERB) error {

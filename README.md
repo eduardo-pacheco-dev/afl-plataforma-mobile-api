@@ -76,7 +76,6 @@ Campos:
 
 | Campo | Obrigatório | Descrição |
 |---|---|---|
-| `code` | gerado | Código único gerado automaticamente pela API no formato `ERB-XXXXXXXX` (8 hexadecimais). Não pode ser enviado nem alterado |
 | `site_id` | sim | Site ID — código de identificação do site (até 50 caracteres) |
 | `end_id` | sim | End ID — código de identificação da estação (até 50 caracteres) |
 | `name` | sim | Nome da estação (2 a 120 caracteres) |
@@ -98,7 +97,7 @@ curl -X POST http://localhost:8080/api/v1/erbs \
   -d '{"site_id":"SITE-SP-0001","end_id":"END-SP-0001","name":"Estação Paulista","operator":"Claro","technology":"4G","latitude":-23.561684,"longitude":-46.655981,"address":"Av. Paulista, 1000","city":"São Paulo","state":"SP"}'
 ```
 
-O `code` retornado na criação é gerado pela API (ex.: `ERB-3F9A2C1B`) e permanece o mesmo em atualizações; se um `code` for enviado no body, ele é ignorado. No `PUT`, `status` omitido mantém o valor atual.
+Os identificadores da ERB são `site_id` e `end_id`. No `PUT`, `status` omitido mantém o valor atual.
 
 ### Exemplo rápido
 
@@ -161,7 +160,7 @@ Sobem a API completa (`router.New` + MySQL real via GORM) em um `httptest.Server
 - perfil: consulta, conflito de e-mail, atualização e login com o novo e-mail
 - troca de senha com validação da senha antiga e login com a nova senha
 - listagem paginada
-- CRUD completo de ERBs: autenticação obrigatória, criação com código gerado automaticamente (e único entre ERBs), persistência de `site_id`/`end_id`, busca por ID, paginação, atualização preservando o `code`, remoção e 404 após remoção
+- CRUD completo de ERBs: autenticação obrigatória, criação e persistência de `site_id`/`end_id`, busca por ID, paginação, atualização, remoção e 404 após remoção
 
 > Os testes de integração não rodam com `go test ./...` por causa da build tag `integration`; exigem o MySQL local configurado no `.env`.
 

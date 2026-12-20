@@ -50,6 +50,14 @@ func Connect(cfg *config.Config) *gorm.DB {
 		log.Fatalf("erro ao executar migrations: %v", err)
 	}
 
+	// Remove a coluna legada "code" de bancos criados antes da remoção do campo.
+	if db.Migrator().HasColumn(&models.ERB{}, "code") {
+		if err := db.Migrator().DropColumn(&models.ERB{}, "code"); err != nil {
+			log.Fatalf("erro ao remover coluna code da tabela erbs: %v", err)
+		}
+		log.Println("coluna code removida da tabela erbs")
+	}
+
 	log.Printf("conectado ao MySQL (banco: %s)", cfg.DBName)
 	return db
 }

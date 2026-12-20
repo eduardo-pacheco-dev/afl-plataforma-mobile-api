@@ -98,9 +98,6 @@ definitions:
       city:
         example: São Paulo
         type: string
-      code:
-        example: ERB-3F9A2C1B
-        type: string
       created_at:
         example: "2026-01-01T12:00:00Z"
         type: string
@@ -460,8 +457,8 @@ paths:
     post:
       consumes:
       - application/json
-      description: Cria uma nova Estação Rádio Base. O código (code) é gerado automaticamente
-        pela API no formato ERB-XXXXXXXX.
+      description: Cria uma nova Estação Rádio Base com os identificadores site_id
+        e end_id.
       parameters:
       - description: Dados da ERB
         in: body
@@ -563,8 +560,7 @@ paths:
     put:
       consumes:
       - application/json
-      description: Atualiza os dados de uma ERB. O código (code) é gerado automaticamente
-        e não pode ser alterado.
+      description: Atualiza os dados de uma ERB.
       parameters:
       - description: ID da ERB
         in: path

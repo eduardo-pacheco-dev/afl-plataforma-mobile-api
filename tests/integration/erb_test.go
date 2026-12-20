@@ -3,15 +3,13 @@
 package integration
 
 import (
+	"bytes"
 	"fmt"
 	"net/http"
-	"regexp"
 	"testing"
 
 	"afl-plataforma-mobile-api/internal/dto"
 )
-
-var erbCodePattern = regexp.MustCompile(`^ERB-[0-9A-F]{8}$`)
 
 func resetERBs(t *testing.T) {
 	t.Helper()
@@ -68,7 +66,7 @@ func TestERBCrudFlow(t *testing.T) {
 	data := signupUser(t, "Admin", "admin@exemplo.com", "secret123")
 	token := data.Token
 
-	// Create — code é gerado pela API; site_id/end_id são normalizados (trim).
+	// Create — site_id/end_id são normalizados (trim).
 	body := validERBPayload()
 	body["site_id"] = " SITE-SP-0001 "
 	body["end_id"] = " END-SP-0001 "
@@ -81,12 +79,12 @@ func TestERBCrudFlow(t *testing.T) {
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("POST /erbs deveria retornar 201, obtido %d: %s", resp.StatusCode, string(respBody))
 	}
-	created := decode[dto.ERBResponse](t, respBody).Data
-	if created.ID == 0 || !erbCodePattern.MatchString(created.Code) {
-		t.Fatalf("código deveria ser gerado automaticamente: %+v", created)
+	if bytes.Contains(respBody, []byte(`"code"`)) {
+		t.Fatalf("resposta não deveria conter o campo code: %s", string(respBody))
 	}
-	if created.Code == "CODIGO-MANUAL" {
-		t.Fatalf("código enviado pelo cliente não deveria ser usado: %q", created.Code)
+	created := decode[dto.ERBResponse](t, respBody).Data
+	if created.ID == 0 {
+		t.Fatalf("ERB criada sem ID: %+v", created)
 	}
 	if created.SiteID != "SITE-SP-0001" || created.EndID != "END-SP-0001" {
 		t.Fatalf("site_id/end_id inesperados: %q / %q", created.SiteID, created.EndID)
@@ -98,12 +96,15 @@ func TestERBCrudFlow(t *testing.T) {
 		t.Errorf("status padrão deveria ser active, obtido %q", created.Status)
 	}
 
-	// Verifica persistência real no banco (incluindo site_id/end_id e código gerado).
+	// Verifica persistência real no banco e ausência da coluna code.
 	var count int64
-	testDB.Raw("SELECT COUNT(*) FROM erbs WHERE id = ? AND code = ? AND site_id = ? AND end_id = ?",
-		created.ID, created.Code, "SITE-SP-0001", "END-SP-0001").Scan(&count)
+	testDB.Raw("SELECT COUNT(*) FROM erbs WHERE id = ? AND site_id = ? AND end_id = ?",
+		created.ID, "SITE-SP-0001", "END-SP-0001").Scan(&count)
 	if count != 1 {
-		t.Fatalf("ERB deveria estar persistida no banco com código gerado, site_id e end_id")
+		t.Fatalf("ERB deveria estar persistida no banco com site_id e end_id")
+	}
+	if testDB.Migrator().HasColumn("erbs", "code") {
+		t.Fatal("coluna code não deveria existir na tabela erbs")
 	}
 
 	// Get
@@ -112,7 +113,7 @@ func TestERBCrudFlow(t *testing.T) {
 		t.Fatalf("GET /erbs/:id deveria retornar 200, obtido %d: %s", resp.StatusCode, string(respBody))
 	}
 	fetched := decode[dto.ERBResponse](t, respBody).Data
-	if fetched.Code != created.Code || fetched.SiteID != "SITE-SP-0001" || fetched.EndID != "END-SP-0001" || fetched.City != "São Paulo" {
+	if fetched.SiteID != "SITE-SP-0001" || fetched.EndID != "END-SP-0001" || fetched.City != "São Paulo" {
 		t.Fatalf("ERB buscada inesperada: %+v", fetched)
 	}
 
@@ -126,7 +127,7 @@ func TestERBCrudFlow(t *testing.T) {
 		t.Fatalf("id inválido deveria retornar 400, obtido %d", resp.StatusCode)
 	}
 
-	// Cria mais 2 e garante que os códigos gerados são únicos.
+	// Cria mais 2
 	second := validERBPayload()
 	second["site_id"] = "SITE-RJ-0001"
 	second["end_id"] = "END-RJ-0001"
@@ -145,10 +146,6 @@ func TestERBCrudFlow(t *testing.T) {
 	}
 	thirdCreated := decode[dto.ERBResponse](t, respBody).Data
 
-	if created.Code == secondCreated.Code || created.Code == thirdCreated.Code || secondCreated.Code == thirdCreated.Code {
-		t.Fatalf("códigos gerados deveriam ser únicos: %q, %q, %q", created.Code, secondCreated.Code, thirdCreated.Code)
-	}
-
 	// List com paginação
 	resp, respBody = doRequest(t, http.MethodGet, "/api/v1/erbs?page=2&limit=2", nil, token)
 	if resp.StatusCode != http.StatusOK {
@@ -158,11 +155,14 @@ func TestERBCrudFlow(t *testing.T) {
 	if list.Meta.Page != 2 || list.Meta.Limit != 2 || list.Meta.Total != 3 || len(list.Data) != 1 {
 		t.Fatalf("paginação inesperada: meta=%+v len=%d", list.Meta, len(list.Data))
 	}
-	if list.Data[0].Code != thirdCreated.Code {
+	if list.Data[0].SiteID != thirdCreated.SiteID || list.Data[0].EndID != thirdCreated.EndID {
 		t.Errorf("ERB da segunda página inesperada: %+v", list.Data[0])
 	}
+	if secondCreated.SiteID != "SITE-RJ-0001" {
+		t.Errorf("segunda ERB inesperada: %+v", secondCreated)
+	}
 
-	// Update: altera site_id/end_id e demais campos; code não muda mesmo se enviado
+	// Update: altera site_id/end_id e demais campos; code enviado é ignorado
 	updateBody := validERBPayload()
 	updateBody["code"] = "CODIGO-MANUAL"
 	updateBody["site_id"] = "SITE-SP-9999"
@@ -176,10 +176,10 @@ func TestERBCrudFlow(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("PUT /erbs/:id deveria retornar 200, obtido %d: %s", resp.StatusCode, string(respBody))
 	}
-	updated := decode[dto.ERBResponse](t, respBody).Data
-	if updated.Code != created.Code {
-		t.Fatalf("code não deveria ser alterado: esperado %q, obtido %q", created.Code, updated.Code)
+	if bytes.Contains(respBody, []byte(`"code"`)) {
+		t.Fatalf("resposta do update não deveria conter o campo code: %s", string(respBody))
 	}
+	updated := decode[dto.ERBResponse](t, respBody).Data
 	if updated.SiteID != "SITE-SP-9999" || updated.EndID != "END-SP-9999" || updated.Name != "Paulista 5G" || updated.Technology != "5G" || updated.Status != "maintenance" {
 		t.Fatalf("ERB não atualizada corretamente: %+v", updated)
 	}
@@ -192,7 +192,7 @@ func TestERBCrudFlow(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("GET após update deveria retornar 200, obtido %d", resp.StatusCode)
 	}
-	if got := decode[dto.ERBResponse](t, respBody).Data; got.SiteID != "SITE-SP-9999" || got.EndID != "END-SP-9999" || got.Name != "Paulista 5G" || got.Code != created.Code {
+	if got := decode[dto.ERBResponse](t, respBody).Data; got.SiteID != "SITE-SP-9999" || got.EndID != "END-SP-9999" || got.Name != "Paulista 5G" {
 		t.Fatalf("GET não refletiu atualização: %+v", got)
 	}
 

@@ -1,8 +1,6 @@
 package handler
 
 import (
-	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"net/http"
 	"strconv"
@@ -18,7 +16,6 @@ import (
 type ERBRepository interface {
 	Create(erb *models.ERB) error
 	FindByID(id uint) (*models.ERB, error)
-	ExistsByCode(code string) (bool, error)
 	Update(erb *models.ERB) error
 	Delete(id uint) error
 	List(page, limit int) ([]models.ERB, int64, error)
@@ -32,22 +29,8 @@ func NewERBHandler(erbs ERBRepository) *ERBHandler {
 	return &ERBHandler{erbs: erbs}
 }
 
-const (
-	erbCodePrefix     = "ERB-"
-	erbCodeMaxRetries = 5
-)
-
 var validTechnologies = map[string]bool{"2G": true, "3G": true, "4G": true, "5G": true}
 var validStatuses = map[string]bool{"active": true, "inactive": true, "maintenance": true}
-
-// generateERBCode gera um código único no formato ERB-XXXXXXXX (8 caracteres hexadecimais).
-func generateERBCode() (string, error) {
-	b := make([]byte, 4)
-	if _, err := rand.Read(b); err != nil {
-		return "", err
-	}
-	return erbCodePrefix + strings.ToUpper(hex.EncodeToString(b)), nil
-}
 
 func normalizeERBFields(siteID, endID, name, operator, technology, status, address, city, state string) (string, string, string, string, string, string, string, string, string) {
 	return strings.TrimSpace(siteID),
@@ -76,7 +59,7 @@ func validateERBFields(technology, status, state string) string {
 
 // Create godoc
 // @Summary      Cadastra uma ERB
-// @Description  Cria uma nova Estação Rádio Base. O código (code) é gerado automaticamente pela API no formato ERB-XXXXXXXX.
+// @Description  Cria uma nova Estação Rádio Base com os identificadores site_id e end_id.
 // @Tags         ERBs
 // @Accept       json
 // @Produce      json
@@ -118,39 +101,8 @@ func (h *ERBHandler) Create(c *gin.Context) {
 		State:      state,
 		Status:     status,
 	}
-
-	created := false
-	for attempt := 0; attempt < erbCodeMaxRetries; attempt++ {
-		code, err := generateERBCode()
-		if err != nil {
-			c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Success: false, Message: "erro ao gerar código da ERB"})
-			return
-		}
-
-		exists, err := h.erbs.ExistsByCode(code)
-		if err != nil {
-			c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Success: false, Message: "erro ao verificar código da ERB"})
-			return
-		}
-		if exists {
-			continue
-		}
-
-		erb.ID = 0
-		erb.Code = code
-		if err := h.erbs.Create(erb); err != nil {
-			if isDuplicateKeyError(err) {
-				continue
-			}
-			c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Success: false, Message: "erro ao criar ERB"})
-			return
-		}
-		created = true
-		break
-	}
-
-	if !created {
-		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Success: false, Message: "não foi possível gerar um código único para a ERB"})
+	if err := h.erbs.Create(erb); err != nil {
+		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Success: false, Message: "erro ao criar ERB"})
 		return
 	}
 
@@ -236,7 +188,7 @@ func (h *ERBHandler) Get(c *gin.Context) {
 
 // Update godoc
 // @Summary      Atualiza uma ERB
-// @Description  Atualiza os dados de uma ERB. O código (code) é gerado automaticamente e não pode ser alterado.
+// @Description  Atualiza os dados de uma ERB.
 // @Tags         ERBs
 // @Accept       json
 // @Produce      json

@@ -185,7 +185,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Cria uma nova Estação Rádio Base. O código (code) é gerado automaticamente pela API no formato ERB-XXXXXXXX.",
+                "description": "Cria uma nova Estação Rádio Base com os identificadores site_id e end_id.",
                 "consumes": [
                     "application/json"
                 ],
@@ -291,7 +291,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Atualiza os dados de uma ERB. O código (code) é gerado automaticamente e não pode ser alterado.",
+                "description": "Atualiza os dados de uma ERB.",
                 "consumes": [
                     "application/json"
                 ],
@@ -747,10 +747,6 @@ const docTemplate = `{
                 "city": {
                     "type": "string",
                     "example": "São Paulo"
-                },
-                "code": {
-                    "type": "string",
-                    "example": "ERB-3F9A2C1B"
                 },
                 "created_at": {
                     "type": "string",

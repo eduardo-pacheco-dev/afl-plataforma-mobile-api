@@ -1,10 +1,10 @@
 package handler
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"net/http"
-	"regexp"
 	"testing"
 
 	"afl-plataforma-mobile-api/internal/dto"
@@ -39,8 +39,6 @@ func validERBBody() map[string]any {
 	}
 }
 
-var erbCodePattern = regexp.MustCompile(`^ERB-[0-9A-F]{8}$`)
-
 func decodeERBResponse(t *testing.T, body []byte) dto.ERBResponse {
 	t.Helper()
 	var resp dto.ERBResponse
@@ -65,9 +63,6 @@ func TestERBCreateSuccess(t *testing.T) {
 		t.Fatal("esperado success=true")
 	}
 	data := resp.Data
-	if !erbCodePattern.MatchString(data.Code) {
-		t.Errorf("código deveria ser gerado no formato ERB-XXXXXXXX: %q", data.Code)
-	}
 	if data.SiteID != "SITE-SP-0001" || data.EndID != "END-SP-0001" {
 		t.Errorf("site_id/end_id deveriam ser trimados: %q / %q", data.SiteID, data.EndID)
 	}
@@ -84,50 +79,13 @@ func TestERBCreateSuccess(t *testing.T) {
 		t.Errorf("coordenadas inesperadas: %v, %v", data.Latitude, data.Longitude)
 	}
 
+	if bytes.Contains(w.Body.Bytes(), []byte(`"code"`)) {
+		t.Error("resposta não deveria conter o campo code")
+	}
+
 	stored := repo.erbs[data.ID]
-	if stored == nil || stored.Code != data.Code || stored.SiteID != "SITE-SP-0001" || stored.EndID != "END-SP-0001" {
+	if stored == nil || stored.SiteID != "SITE-SP-0001" || stored.EndID != "END-SP-0001" {
 		t.Fatalf("ERB não foi persistida corretamente: %+v", stored)
-	}
-}
-
-func TestERBCreateGeneratesUniqueCodes(t *testing.T) {
-	repo := newFakeERBRepo()
-	h := NewERBHandler(repo)
-	r := erbRouter(h)
-
-	first := decodeERBResponse(t, performJSONRequest(t, r, http.MethodPost, "/erbs", validERBBody(), nil).Body.Bytes())
-	second := decodeERBResponse(t, performJSONRequest(t, r, http.MethodPost, "/erbs", validERBBody(), nil).Body.Bytes())
-
-	if first.Data.Code == second.Data.Code {
-		t.Fatalf("códigos gerados deveriam ser diferentes: %q", first.Data.Code)
-	}
-	if !erbCodePattern.MatchString(first.Data.Code) || !erbCodePattern.MatchString(second.Data.Code) {
-		t.Fatalf("códigos fora do padrão: %q / %q", first.Data.Code, second.Data.Code)
-	}
-
-	// Ignora o "code" enviado pelo cliente: o código é sempre gerado pela API.
-	body := validERBBody()
-	body["code"] = "CODIGO-MANUAL"
-	third := decodeERBResponse(t, performJSONRequest(t, r, http.MethodPost, "/erbs", body, nil).Body.Bytes())
-	if third.Data.Code == "CODIGO-MANUAL" || !erbCodePattern.MatchString(third.Data.Code) {
-		t.Fatalf("código enviado pelo cliente não deveria ser usado: %q", third.Data.Code)
-	}
-}
-
-func TestERBCreateRetriesOnCodeCollision(t *testing.T) {
-	repo := newFakeERBRepo()
-	// Primeira verificação diz que o código já existe; a segunda deve passar.
-	repo.existsQueue = []bool{true}
-	h := NewERBHandler(repo)
-	r := erbRouter(h)
-
-	w := performJSONRequest(t, r, http.MethodPost, "/erbs", validERBBody(), nil)
-	if w.Code != http.StatusCreated {
-		t.Fatalf("esperado 201 após colisão de código, obtido %d: %s", w.Code, w.Body.String())
-	}
-	resp := decodeERBResponse(t, w.Body.Bytes())
-	if !erbCodePattern.MatchString(resp.Data.Code) {
-		t.Fatalf("código inválido: %q", resp.Data.Code)
 	}
 }
 
@@ -195,50 +153,22 @@ func TestERBCreateValidation(t *testing.T) {
 	}
 }
 
-func TestERBCreateRepositoryErrors(t *testing.T) {
-	t.Run("erro ao verificar código", func(t *testing.T) {
-		repo := newFakeERBRepo()
-		repo.existsErr = errors.New("falha")
-		h := NewERBHandler(repo)
-		r := erbRouter(h)
-		w := performJSONRequest(t, r, http.MethodPost, "/erbs", validERBBody(), nil)
-		if w.Code != http.StatusInternalServerError {
-			t.Fatalf("esperado 500, obtido %d", w.Code)
-		}
-	})
+func TestERBCreateRepositoryError(t *testing.T) {
+	repo := newFakeERBRepo()
+	repo.createErr = errors.New("falha")
+	h := NewERBHandler(repo)
+	r := erbRouter(h)
 
-	t.Run("erro ao criar", func(t *testing.T) {
-		repo := newFakeERBRepo()
-		repo.createErr = errors.New("falha")
-		h := NewERBHandler(repo)
-		r := erbRouter(h)
-		w := performJSONRequest(t, r, http.MethodPost, "/erbs", validERBBody(), nil)
-		if w.Code != http.StatusInternalServerError {
-			t.Fatalf("esperado 500, obtido %d", w.Code)
-		}
-	})
-
-	t.Run("colisão persistente de código", func(t *testing.T) {
-		repo := newFakeERBRepo()
-		repo.createErr = errors.New("Error 1062: Duplicate entry for key 'erbs.code'")
-		h := NewERBHandler(repo)
-		r := erbRouter(h)
-		w := performJSONRequest(t, r, http.MethodPost, "/erbs", validERBBody(), nil)
-		if w.Code != http.StatusInternalServerError {
-			t.Fatalf("esperado 500 após esgotar tentativas, obtido %d", w.Code)
-		}
-		var resp dto.ErrorResponse
-		_ = json.Unmarshal(w.Body.Bytes(), &resp)
-		if resp.Message != "não foi possível gerar um código único para a ERB" {
-			t.Errorf("mensagem inesperada: %q", resp.Message)
-		}
-	})
+	w := performJSONRequest(t, r, http.MethodPost, "/erbs", validERBBody(), nil)
+	if w.Code != http.StatusInternalServerError {
+		t.Fatalf("esperado 500, obtido %d", w.Code)
+	}
 }
 
 func TestERBList(t *testing.T) {
 	repo := newFakeERBRepo()
 	for i := 1; i <= 3; i++ {
-		repo.add(models.ERB{Code: "ERB-0000000" + string(rune('0'+i)), SiteID: "SITE", EndID: "END", Name: "ERB", Operator: "Claro", Technology: "4G"})
+		repo.add(models.ERB{SiteID: "SITE", EndID: "END", Name: "ERB", Operator: "Claro", Technology: "4G"})
 	}
 	h := NewERBHandler(repo)
 	r := erbRouter(h)
@@ -290,7 +220,7 @@ func TestERBList(t *testing.T) {
 
 func TestERBGet(t *testing.T) {
 	repo := newFakeERBRepo()
-	erb := repo.add(models.ERB{Code: "ERB-AAAAAAAA", SiteID: "SITE-SP-0001", EndID: "END-SP-0001", Name: "Paulista", Operator: "Claro", Technology: "4G"})
+	erb := repo.add(models.ERB{SiteID: "SITE-SP-0001", EndID: "END-SP-0001", Name: "Paulista", Operator: "Claro", Technology: "4G"})
 	h := NewERBHandler(repo)
 	r := erbRouter(h)
 
@@ -300,7 +230,7 @@ func TestERBGet(t *testing.T) {
 			t.Fatalf("esperado 200, obtido %d: %s", w.Code, w.Body.String())
 		}
 		resp := decodeERBResponse(t, w.Body.Bytes())
-		if resp.Data.ID != erb.ID || resp.Data.Code != "ERB-AAAAAAAA" || resp.Data.SiteID != "SITE-SP-0001" || resp.Data.EndID != "END-SP-0001" {
+		if resp.Data.ID != erb.ID || resp.Data.SiteID != "SITE-SP-0001" || resp.Data.EndID != "END-SP-0001" {
 			t.Fatalf("ERB inesperada: %+v", resp.Data)
 		}
 	})
@@ -336,7 +266,7 @@ func TestERBGet(t *testing.T) {
 func TestERBUpdate(t *testing.T) {
 	repo := newFakeERBRepo()
 	erb := repo.add(models.ERB{
-		Code: "ERB-AAAAAAAA", SiteID: "SITE-SP-0001", EndID: "END-SP-0001",
+		SiteID: "SITE-SP-0001", EndID: "END-SP-0001",
 		Name: "Paulista", Operator: "Claro", Technology: "4G", Status: "active",
 	})
 	h := NewERBHandler(repo)
@@ -363,9 +293,6 @@ func TestERBUpdate(t *testing.T) {
 		if resp.Data.SiteID != "SITE-SP-9999" || resp.Data.EndID != "END-SP-9999" {
 			t.Errorf("site_id/end_id não atualizados: %q / %q", resp.Data.SiteID, resp.Data.EndID)
 		}
-		if resp.Data.Code != "ERB-AAAAAAAA" {
-			t.Errorf("código não deveria mudar: %q", resp.Data.Code)
-		}
 		if resp.Data.Latitude != -23.5 || resp.Data.Longitude != -46.6 {
 			t.Errorf("coordenadas não atualizadas: %v, %v", resp.Data.Latitude, resp.Data.Longitude)
 		}
@@ -386,8 +313,8 @@ func TestERBUpdate(t *testing.T) {
 		if resp.Data.Status != "maintenance" {
 			t.Errorf("status anterior deveria ser mantido, obtido %q", resp.Data.Status)
 		}
-		if resp.Data.Code != "ERB-AAAAAAAA" {
-			t.Errorf("código gerado não deveria ser alterado, obtido %q", resp.Data.Code)
+		if bytes.Contains(w.Body.Bytes(), []byte(`"code"`)) {
+			t.Error("resposta não deveria conter o campo code")
 		}
 	})
 
@@ -425,7 +352,7 @@ func TestERBUpdate(t *testing.T) {
 
 	t.Run("erros de repositório", func(t *testing.T) {
 		repoErr2 := newFakeERBRepo()
-		repoErr2.add(models.ERB{Code: "ERB-AAAAAAAA", SiteID: "SITE", EndID: "END", Name: "Paulista", Operator: "Claro", Technology: "4G"})
+		repoErr2.add(models.ERB{SiteID: "SITE", EndID: "END", Name: "Paulista", Operator: "Claro", Technology: "4G"})
 		repoErr2.updateErr = errors.New("falha")
 		hErr2 := NewERBHandler(repoErr2)
 		rErr2 := erbRouter(hErr2)
@@ -448,7 +375,7 @@ func TestERBUpdate(t *testing.T) {
 func TestERBDelete(t *testing.T) {
 	t.Run("sucesso", func(t *testing.T) {
 		repo := newFakeERBRepo()
-		repo.add(models.ERB{Code: "ERB-AAAAAAAA", SiteID: "SITE", EndID: "END", Name: "Paulista", Operator: "Claro", Technology: "4G"})
+		repo.add(models.ERB{SiteID: "SITE", EndID: "END", Name: "Paulista", Operator: "Claro", Technology: "4G"})
 		h := NewERBHandler(repo)
 		r := erbRouter(h)
 
