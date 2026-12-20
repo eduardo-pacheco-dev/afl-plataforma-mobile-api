@@ -17,6 +17,8 @@ type UserData struct {
 	ID        uint      `json:"id" example:"1"`
 	Name      string    `json:"name" example:"Maria Silva"`
 	Email     string    `json:"email" example:"maria@exemplo.com"`
+	Status    string    `json:"status" example:"pending"` // pending, active ou rejected
+	Role      string    `json:"role" example:"user"`      // user ou admin
 	CreatedAt time.Time `json:"created_at" example:"2026-01-01T12:00:00Z"`
 	UpdatedAt time.Time `json:"updated_at" example:"2026-01-01T12:00:00Z"`
 }

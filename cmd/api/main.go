@@ -26,6 +26,9 @@ import (
 func main() {
 	cfg := config.Load()
 	db := database.Connect(cfg)
+	if err := database.SeedAdmin(db, cfg); err != nil {
+		log.Fatalf("erro ao criar usuário administrador: %v", err)
+	}
 	r := router.New(cfg, db)
 
 	log.Printf("servidor rodando em http://localhost:%s", cfg.AppPort)

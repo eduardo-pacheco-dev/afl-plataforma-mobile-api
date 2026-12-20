@@ -25,6 +25,8 @@ func userRouter(h *UserHandler, userID uint) *gin.Engine {
 	group.GET("/me", h.Me)
 	group.PUT("/me", h.UpdateMe)
 	group.PUT("/me/password", h.ChangePassword)
+	group.PUT("/:id/approve", h.Approve)
+	group.PUT("/:id/reject", h.Reject)
 	group.GET("", h.List)
 	return r
 }
@@ -332,12 +334,164 @@ func TestListUsers(t *testing.T) {
 		}
 	})
 
+	t.Run("filtro por status", func(t *testing.T) {
+		repoF := newFakeUserRepo()
+		repoF.add(models.User{Name: "Ativo", Email: "ativo@exemplo.com", Password: "hash", Status: "active"})
+		repoF.add(models.User{Name: "Pendente", Email: "pendente@exemplo.com", Password: "hash", Status: "pending"})
+		repoF.add(models.User{Name: "Pendente 2", Email: "pendente2@exemplo.com", Password: "hash", Status: "pending"})
+		hF := NewUserHandler(repoF)
+		rF := userRouter(hF, 1)
+
+		w := performJSONRequest(t, rF, http.MethodGet, "/users?status=PENDING", nil, nil)
+		if w.Code != http.StatusOK {
+			t.Fatalf("esperado 200, obtido %d: %s", w.Code, w.Body.String())
+		}
+		var resp dto.UsersResponse
+		_ = json.Unmarshal(w.Body.Bytes(), &resp)
+		if resp.Meta.Total != 2 || len(resp.Data) != 2 {
+			t.Fatalf("esperado 2 usuários pendentes, obtido %+v", resp)
+		}
+		for _, u := range resp.Data {
+			if u.Status != "pending" {
+				t.Errorf("usuário fora do filtro: %+v", u)
+			}
+		}
+	})
+
+	t.Run("status inválido", func(t *testing.T) {
+		repoErr := newFakeUserRepo()
+		hErr := NewUserHandler(repoErr)
+		rErr := userRouter(hErr, 1)
+		w := performJSONRequest(t, rErr, http.MethodGet, "/users?status=invalido", nil, nil)
+		if w.Code != http.StatusBadRequest {
+			t.Fatalf("esperado 400, obtido %d", w.Code)
+		}
+	})
+
 	t.Run("erro no repositório", func(t *testing.T) {
 		repoErr := newFakeUserRepo()
 		repoErr.listErr = errors.New("falha")
 		hErr := NewUserHandler(repoErr)
 		rErr := userRouter(hErr, 1)
 		w := performJSONRequest(t, rErr, http.MethodGet, "/users", nil, nil)
+		if w.Code != http.StatusInternalServerError {
+			t.Fatalf("esperado 500, obtido %d", w.Code)
+		}
+	})
+}
+
+func TestUserApprove(t *testing.T) {
+	t.Run("sucesso", func(t *testing.T) {
+		repo := newFakeUserRepo()
+		user := repo.add(models.User{Name: "Maria", Email: "maria@exemplo.com", Password: "hash", Status: "pending"})
+		h := NewUserHandler(repo)
+		r := userRouter(h, 1)
+
+		w := performJSONRequest(t, r, http.MethodPut, "/users/1/approve", nil, nil)
+		if w.Code != http.StatusOK {
+			t.Fatalf("esperado 200, obtido %d: %s", w.Code, w.Body.String())
+		}
+		var resp dto.UserResponse
+		_ = json.Unmarshal(w.Body.Bytes(), &resp)
+		if resp.Data.Status != "active" || resp.Data.ID != user.ID {
+			t.Fatalf("usuário não foi aprovado: %+v", resp.Data)
+		}
+		if repo.users[user.ID].Status != "active" {
+			t.Fatal("status não foi persistido no repositório")
+		}
+	})
+
+	t.Run("id inválido", func(t *testing.T) {
+		h := NewUserHandler(newFakeUserRepo())
+		r := userRouter(h, 1)
+		w := performJSONRequest(t, r, http.MethodPut, "/users/abc/approve", nil, nil)
+		if w.Code != http.StatusBadRequest {
+			t.Fatalf("esperado 400, obtido %d", w.Code)
+		}
+	})
+
+	t.Run("não encontrado", func(t *testing.T) {
+		h := NewUserHandler(newFakeUserRepo())
+		r := userRouter(h, 1)
+		w := performJSONRequest(t, r, http.MethodPut, "/users/99/approve", nil, nil)
+		if w.Code != http.StatusNotFound {
+			t.Fatalf("esperado 404, obtido %d", w.Code)
+		}
+	})
+
+	t.Run("erro no repositório", func(t *testing.T) {
+		repo := newFakeUserRepo()
+		repo.add(models.User{Name: "Maria", Email: "maria@exemplo.com", Password: "hash", Status: "pending"})
+		repo.updateErr = errors.New("falha")
+		h := NewUserHandler(repo)
+		r := userRouter(h, 1)
+		w := performJSONRequest(t, r, http.MethodPut, "/users/1/approve", nil, nil)
+		if w.Code != http.StatusInternalServerError {
+			t.Fatalf("esperado 500, obtido %d", w.Code)
+		}
+	})
+}
+
+func TestUserReject(t *testing.T) {
+	t.Run("sucesso", func(t *testing.T) {
+		repo := newFakeUserRepo()
+		user := repo.add(models.User{Name: "Maria", Email: "maria@exemplo.com", Password: "hash", Status: "pending"})
+		h := NewUserHandler(repo)
+		r := userRouter(h, 1)
+
+		w := performJSONRequest(t, r, http.MethodPut, "/users/1/reject", nil, nil)
+		if w.Code != http.StatusOK {
+			t.Fatalf("esperado 200, obtido %d: %s", w.Code, w.Body.String())
+		}
+		var resp dto.UserResponse
+		_ = json.Unmarshal(w.Body.Bytes(), &resp)
+		if resp.Data.Status != "rejected" || resp.Data.ID != user.ID {
+			t.Fatalf("usuário não foi rejeitado: %+v", resp.Data)
+		}
+		if repo.users[user.ID].Status != "rejected" {
+			t.Fatal("status não foi persistido no repositório")
+		}
+	})
+
+	t.Run("não é possível rejeitar admin", func(t *testing.T) {
+		repo := newFakeUserRepo()
+		repo.add(models.User{Name: "Admin", Email: "admin@exemplo.com", Password: "hash", Status: "active", Role: "admin"})
+		h := NewUserHandler(repo)
+		r := userRouter(h, 1)
+		w := performJSONRequest(t, r, http.MethodPut, "/users/1/reject", nil, nil)
+		if w.Code != http.StatusBadRequest {
+			t.Fatalf("esperado 400, obtido %d: %s", w.Code, w.Body.String())
+		}
+		if repo.users[1].Status != "active" {
+			t.Fatal("status do admin não deveria mudar")
+		}
+	})
+
+	t.Run("id inválido", func(t *testing.T) {
+		h := NewUserHandler(newFakeUserRepo())
+		r := userRouter(h, 1)
+		w := performJSONRequest(t, r, http.MethodPut, "/users/abc/reject", nil, nil)
+		if w.Code != http.StatusBadRequest {
+			t.Fatalf("esperado 400, obtido %d", w.Code)
+		}
+	})
+
+	t.Run("não encontrado", func(t *testing.T) {
+		h := NewUserHandler(newFakeUserRepo())
+		r := userRouter(h, 1)
+		w := performJSONRequest(t, r, http.MethodPut, "/users/99/reject", nil, nil)
+		if w.Code != http.StatusNotFound {
+			t.Fatalf("esperado 404, obtido %d", w.Code)
+		}
+	})
+
+	t.Run("erro no repositório", func(t *testing.T) {
+		repo := newFakeUserRepo()
+		repo.add(models.User{Name: "Maria", Email: "maria@exemplo.com", Password: "hash", Status: "pending"})
+		repo.updateErr = errors.New("falha")
+		h := NewUserHandler(repo)
+		r := userRouter(h, 1)
+		w := performJSONRequest(t, r, http.MethodPut, "/users/1/reject", nil, nil)
 		if w.Code != http.StatusInternalServerError {
 			t.Fatalf("esperado 500, obtido %d", w.Code)
 		}

@@ -309,6 +309,14 @@ definitions:
       name:
         example: Maria Silva
         type: string
+      role:
+        description: user ou admin
+        example: user
+        type: string
+      status:
+        description: pending, active ou rejected
+        example: pending
+        type: string
       updated_at:
         example: "2026-01-01T12:00:00Z"
         type: string
@@ -353,7 +361,8 @@ paths:
     post:
       consumes:
       - application/json
-      description: Valida e-mail e senha e retorna um token JWT.
+      description: Valida e-mail e senha e retorna um token JWT. Usuários com status
+        pending (aguardando aprovação) ou rejected não podem autenticar.
       parameters:
       - description: Credenciais
         in: body
@@ -376,6 +385,10 @@ paths:
           description: Unauthorized
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
@@ -387,7 +400,8 @@ paths:
     post:
       consumes:
       - application/json
-      description: Cria uma nova conta e retorna um token JWT.
+      description: Cria uma nova conta com status pending (aguardando aprovação).
+        O login só é liberado após um administrador aprovar o cadastro.
       parameters:
       - description: Dados do novo usuário
         in: body
@@ -401,7 +415,7 @@ paths:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/dto.AuthResponse'
+            $ref: '#/definitions/dto.UserResponse'
         "400":
           description: Bad Request
           schema:
@@ -603,7 +617,8 @@ paths:
       - ERBs
   /users:
     get:
-      description: Lista usuários cadastrados com paginação.
+      description: Lista usuários cadastrados com paginação e filtro opcional por
+        status.
       parameters:
       - default: 1
         description: Página
@@ -618,6 +633,14 @@ paths:
         minimum: 1
         name: limit
         type: integer
+      - description: Filtra por status
+        enum:
+        - pending
+        - active
+        - rejected
+        in: query
+        name: status
+        type: string
       produces:
       - application/json
       responses:
@@ -625,6 +648,10 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/dto.UsersResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
@@ -636,6 +663,90 @@ paths:
       security:
       - BearerAuth: []
       summary: Lista usuários
+      tags:
+      - Users
+  /users/{id}/approve:
+    put:
+      description: Define o status do usuário como active, liberando o login. Apenas
+        administradores.
+      parameters:
+      - description: ID do usuário
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.UserResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Aprova um usuário
+      tags:
+      - Users
+  /users/{id}/reject:
+    put:
+      description: Define o status do usuário como rejected, bloqueando o login. Apenas
+        administradores.
+      parameters:
+      - description: ID do usuário
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.UserResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Rejeita um usuário
       tags:
       - Users
   /users/me:

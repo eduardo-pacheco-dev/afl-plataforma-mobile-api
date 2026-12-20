@@ -76,18 +76,30 @@ func TestSignupSuccess(t *testing.T) {
 		t.Fatalf("esperado status 201, obtido %d: %s", w.Code, w.Body.String())
 	}
 
-	resp := decodeAuthResponse(t, w)
+	var resp dto.UserResponse
+	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("erro ao decodificar resposta: %v", err)
+	}
 	if !resp.Success {
 		t.Fatal("esperado success=true")
 	}
-	if resp.Data.User.Email != "maria@exemplo.com" {
-		t.Errorf("e-mail deveria ser normalizado, obtido %q", resp.Data.User.Email)
+	if resp.Data.Email != "maria@exemplo.com" {
+		t.Errorf("e-mail deveria ser normalizado, obtido %q", resp.Data.Email)
 	}
-	if resp.Data.User.Name != "Maria Silva" {
-		t.Errorf("nome deveria ser trimado, obtido %q", resp.Data.User.Name)
+	if resp.Data.Name != "Maria Silva" {
+		t.Errorf("nome deveria ser trimado, obtido %q", resp.Data.Name)
 	}
-	if resp.Data.Token == "" {
-		t.Fatal("token não deveria ser vazio")
+	if resp.Data.Status != "pending" {
+		t.Errorf("usuário novo deveria ficar com status pending, obtido %q", resp.Data.Status)
+	}
+	if resp.Data.Role != "user" {
+		t.Errorf("papel padrão deveria ser user, obtido %q", resp.Data.Role)
+	}
+	if resp.Message != "Usuário cadastrado com sucesso. Aguardando aprovação." {
+		t.Errorf("mensagem inesperada: %q", resp.Message)
+	}
+	if bytes.Contains(w.Body.Bytes(), []byte("token")) {
+		t.Fatal("signup pendente não deveria retornar token")
 	}
 	if bytes.Contains(w.Body.Bytes(), []byte("secret123")) {
 		t.Fatal("senha não deveria aparecer na resposta")
@@ -101,14 +113,12 @@ func TestSignupSuccess(t *testing.T) {
 		if !utils.CheckPassword(u.Password, "secret123") {
 			t.Fatal("hash da senha não corresponde à senha original")
 		}
-	}
-
-	claims, err := jwt.Parse(resp.Data.Token)
-	if err != nil {
-		t.Fatalf("token gerado deveria ser válido: %v", err)
-	}
-	if claims.UserID != resp.Data.User.ID || claims.Email != "maria@exemplo.com" {
-		t.Errorf("claims inesperadas: %+v", claims)
+		if u.Status != "pending" {
+			t.Errorf("status persistido deveria ser pending, obtido %q", u.Status)
+		}
+		if u.Role != "user" {
+			t.Errorf("papel persistido deveria ser user, obtido %q", u.Role)
+		}
 	}
 }
 
@@ -260,6 +270,42 @@ func TestLoginInvalidCredentials(t *testing.T) {
 			_ = json.Unmarshal(w.Body.Bytes(), &resp)
 			if resp.Message != "e-mail ou senha inválidos" {
 				t.Errorf("mensagem inesperada: %q", resp.Message)
+			}
+		})
+	}
+}
+
+func TestLoginBlockedByStatus(t *testing.T) {
+	hash, _ := utils.HashPassword("secret123")
+
+	tests := []struct {
+		name       string
+		status     string
+		wantStatus int
+		wantMsg    string
+	}{
+		{"pending", "pending", http.StatusForbidden, "usuário aguardando aprovação"},
+		{"rejected", "rejected", http.StatusForbidden, "cadastro rejeitado"},
+		{"desconhecido", "blocked", http.StatusForbidden, "usuário não está ativo"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := newFakeUserRepo()
+			repo.add(models.User{Name: "Maria", Email: "maria@exemplo.com", Password: hash, Status: tt.status})
+			h := NewAuthHandler(repo, testJWT())
+			r := authRouter(h)
+
+			w := performJSONRequest(t, r, http.MethodPost, "/login", map[string]string{
+				"email": "maria@exemplo.com", "password": "secret123",
+			}, nil)
+			if w.Code != tt.wantStatus {
+				t.Fatalf("esperado %d, obtido %d: %s", tt.wantStatus, w.Code, w.Body.String())
+			}
+			var resp dto.ErrorResponse
+			_ = json.Unmarshal(w.Body.Bytes(), &resp)
+			if resp.Message != tt.wantMsg {
+				t.Errorf("mensagem esperada %q, obtida %q", tt.wantMsg, resp.Message)
 			}
 		})
 	}

@@ -27,6 +27,7 @@ func New(cfg *config.Config, db *gorm.DB) *gin.Engine {
 	userHandler := handler.NewUserHandler(userRepo)
 	erbHandler := handler.NewERBHandler(erbRepo)
 	authMiddleware := middleware.Auth(jwtManager)
+	adminMiddleware := middleware.RequireAdmin(userRepo)
 
 	r := gin.New()
 	r.Use(gin.Logger(), gin.Recovery())
@@ -54,6 +55,8 @@ func New(cfg *config.Config, db *gorm.DB) *gin.Engine {
 			users.GET("/me", userHandler.Me)
 			users.PUT("/me", userHandler.UpdateMe)
 			users.PUT("/me/password", userHandler.ChangePassword)
+			users.PUT("/:id/approve", adminMiddleware, userHandler.Approve)
+			users.PUT("/:id/reject", adminMiddleware, userHandler.Reject)
 		}
 
 		erbs := api.Group("/erbs")

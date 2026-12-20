@@ -63,8 +63,7 @@ func TestERBCrudFlow(t *testing.T) {
 	resetUsers(t)
 	resetERBs(t)
 
-	data := signupUser(t, "Admin", "admin@exemplo.com", "secret123")
-	token := data.Token
+	token := adminToken(t)
 
 	// Create — site_id/end_id são normalizados (trim).
 	body := validERBPayload()
@@ -216,7 +215,7 @@ func TestERBCrudFlow(t *testing.T) {
 func TestERBValidationErrors(t *testing.T) {
 	resetUsers(t)
 	resetERBs(t)
-	token := signupUser(t, "Admin", "admin@exemplo.com", "secret123").Token
+	token := adminToken(t)
 
 	invalidTechnology := validERBPayload()
 	invalidTechnology["technology"] = "6G"

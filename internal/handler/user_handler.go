@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"afl-plataforma-mobile-api/internal/dto"
+	"afl-plataforma-mobile-api/internal/models"
 	"afl-plataforma-mobile-api/internal/repository"
 	"afl-plataforma-mobile-api/internal/utils"
 
@@ -186,15 +187,23 @@ func (h *UserHandler) ChangePassword(c *gin.Context) {
 	c.JSON(http.StatusOK, dto.MessageResponse{Success: true, Message: "Senha alterada com sucesso"})
 }
 
+var validUserStatuses = map[string]bool{
+	models.UserStatusPending:  true,
+	models.UserStatusActive:   true,
+	models.UserStatusRejected: true,
+}
+
 // List godoc
 // @Summary      Lista usuários
-// @Description  Lista usuários cadastrados com paginação.
+// @Description  Lista usuários cadastrados com paginação e filtro opcional por status.
 // @Tags         Users
 // @Produce      json
 // @Security     BearerAuth
-// @Param        page  query int false "Página" default(1) minimum(1)
-// @Param        limit query int false "Itens por página" default(10) minimum(1) maximum(100)
+// @Param        page   query int false "Página" default(1) minimum(1)
+// @Param        limit  query int false "Itens por página" default(10) minimum(1) maximum(100)
+// @Param        status query string false "Filtra por status" Enums(pending, active, rejected)
 // @Success      200 {object} dto.UsersResponse
+// @Failure      400 {object} dto.ErrorResponse
 // @Failure      401 {object} dto.ErrorResponse
 // @Failure      500 {object} dto.ErrorResponse
 // @Router       /users [get]
@@ -211,7 +220,13 @@ func (h *UserHandler) List(c *gin.Context) {
 		limit = 100
 	}
 
-	users, total, err := h.users.List(page, limit)
+	status := strings.ToLower(strings.TrimSpace(c.Query("status")))
+	if status != "" && !validUserStatuses[status] {
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Success: false, Message: "campo 'status' deve ser um de: pending, active, rejected"})
+		return
+	}
+
+	users, total, err := h.users.List(page, limit, status)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Success: false, Message: "erro ao listar usuários"})
 		return
@@ -222,5 +237,75 @@ func (h *UserHandler) List(c *gin.Context) {
 		Message: "Usuários listados com sucesso",
 		Data:    dto.UsersToData(users),
 		Meta:    dto.Pagination{Page: page, Limit: limit, Total: total},
+	})
+}
+
+// Approve godoc
+// @Summary      Aprova um usuário
+// @Description  Define o status do usuário como active, liberando o login. Apenas administradores.
+// @Tags         Users
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id path int true "ID do usuário"
+// @Success      200 {object} dto.UserResponse
+// @Failure      400 {object} dto.ErrorResponse
+// @Failure      401 {object} dto.ErrorResponse
+// @Failure      403 {object} dto.ErrorResponse
+// @Failure      404 {object} dto.ErrorResponse
+// @Failure      500 {object} dto.ErrorResponse
+// @Router       /users/{id}/approve [put]
+func (h *UserHandler) Approve(c *gin.Context) {
+	h.setStatus(c, models.UserStatusActive, "Usuário aprovado com sucesso")
+}
+
+// Reject godoc
+// @Summary      Rejeita um usuário
+// @Description  Define o status do usuário como rejected, bloqueando o login. Apenas administradores.
+// @Tags         Users
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id path int true "ID do usuário"
+// @Success      200 {object} dto.UserResponse
+// @Failure      400 {object} dto.ErrorResponse
+// @Failure      401 {object} dto.ErrorResponse
+// @Failure      403 {object} dto.ErrorResponse
+// @Failure      404 {object} dto.ErrorResponse
+// @Failure      500 {object} dto.ErrorResponse
+// @Router       /users/{id}/reject [put]
+func (h *UserHandler) Reject(c *gin.Context) {
+	h.setStatus(c, models.UserStatusRejected, "Usuário rejeitado com sucesso")
+}
+
+func (h *UserHandler) setStatus(c *gin.Context, status, message string) {
+	id, ok := parseIDParam(c)
+	if !ok {
+		return
+	}
+
+	user, err := h.users.FindByID(id)
+	if err != nil {
+		if errors.Is(err, repository.ErrUserNotFound) {
+			c.JSON(http.StatusNotFound, dto.ErrorResponse{Success: false, Message: "usuário não encontrado"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Success: false, Message: "erro ao buscar usuário"})
+		return
+	}
+
+	if status == models.UserStatusRejected && user.Role == models.UserRoleAdmin {
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Success: false, Message: "não é possível rejeitar um administrador"})
+		return
+	}
+
+	user.Status = status
+	if err := h.users.Update(user); err != nil {
+		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Success: false, Message: "erro ao atualizar usuário"})
+		return
+	}
+
+	c.JSON(http.StatusOK, dto.UserResponse{
+		Success: true,
+		Message: message,
+		Data:    dto.UserToData(user),
 	})
 }

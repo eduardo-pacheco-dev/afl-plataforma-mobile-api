@@ -27,6 +27,12 @@ func (f *fakeUserRepo) add(user models.User) *models.User {
 		user.ID = f.nextID
 		f.nextID++
 	}
+	if user.Status == "" {
+		user.Status = models.UserStatusActive
+	}
+	if user.Role == "" {
+		user.Role = models.UserRoleUser
+	}
 	if user.CreatedAt.IsZero() {
 		user.CreatedAt = time.Now()
 	}
@@ -45,6 +51,12 @@ func (f *fakeUserRepo) Create(user *models.User) error {
 	now := time.Now()
 	user.ID = f.nextID
 	f.nextID++
+	if user.Status == "" {
+		user.Status = models.UserStatusPending
+	}
+	if user.Role == "" {
+		user.Role = models.UserRoleUser
+	}
 	user.CreatedAt = now
 	user.UpdatedAt = now
 	copied := *user
@@ -104,12 +116,15 @@ func (f *fakeUserRepo) Update(user *models.User) error {
 	return nil
 }
 
-func (f *fakeUserRepo) List(page, limit int) ([]models.User, int64, error) {
+func (f *fakeUserRepo) List(page, limit int, status string) ([]models.User, int64, error) {
 	if f.listErr != nil {
 		return nil, 0, f.listErr
 	}
 	all := make([]models.User, 0, len(f.users))
 	for _, u := range f.users {
+		if status != "" && u.Status != status {
+			continue
+		}
 		all = append(all, *u)
 	}
 	sort.Slice(all, func(i, j int) bool { return all[i].ID < all[j].ID })

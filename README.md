@@ -35,6 +35,9 @@ As variáveis ficam no arquivo `.env` (veja `.env.example`):
 | `DB_NAME` | `afl_plataforma` | Nome do banco |
 | `JWT_SECRET` | — | Chave secreta para assinar os tokens JWT |
 | `JWT_EXPIRES_IN` | `24h` | Validade do token (formato Go duration) |
+| `ADMIN_NAME` | `Administrador` | Nome do administrador inicial |
+| `ADMIN_EMAIL` | — | E-mail do administrador inicial (criado/promovido na inicialização; vazio desativa o seed) |
+| `ADMIN_PASSWORD` | — | Senha do administrador inicial (usada apenas na criação) |
 
 ## Executando
 
@@ -58,17 +61,28 @@ go run ./cmd/api
 
 | Método | Rota | Autenticação | Descrição |
 |---|---|---|---|
-| POST | `/api/v1/auth/signup` | Não | Cadastro de usuário (retorna token JWT) |
-| POST | `/api/v1/auth/login` | Não | Login (retorna token JWT) |
+| POST | `/api/v1/auth/signup` | Não | Cadastro de usuário (cria com status `pending`, aguardando aprovação; não retorna token) |
+| POST | `/api/v1/auth/login` | Não | Login (retorna token JWT; 403 se `pending` ou `rejected`) |
 | GET | `/api/v1/users/me` | Bearer | Dados do usuário autenticado |
 | PUT | `/api/v1/users/me` | Bearer | Atualiza nome e e-mail do usuário autenticado |
 | PUT | `/api/v1/users/me/password` | Bearer | Altera a senha do usuário autenticado |
-| GET | `/api/v1/users` | Bearer | Lista usuários (`page`, `limit`) |
+| GET | `/api/v1/users` | Bearer | Lista usuários (`page`, `limit`, `status`) |
+| PUT | `/api/v1/users/{id}/approve` | Bearer + admin | Aprova usuário (`status = active`), liberando o login |
+| PUT | `/api/v1/users/{id}/reject` | Bearer + admin | Rejeita usuário (`status = rejected`), bloqueando o login |
 | POST | `/api/v1/erbs` | Bearer | Cadastra uma ERB |
 | GET | `/api/v1/erbs` | Bearer | Lista ERBs (`page`, `limit`) |
 | GET | `/api/v1/erbs/{id}` | Bearer | Busca ERB por ID |
 | PUT | `/api/v1/erbs/{id}` | Bearer | Atualiza ERB |
 | DELETE | `/api/v1/erbs/{id}` | Bearer | Remove ERB |
+
+### Fluxo de aprovação de usuários
+
+- Todo usuário cadastrado via signup nasce com `status: "pending"` e `role: "user"`.
+- Enquanto `pending`, o login retorna `403` com `"usuário aguardando aprovação"`; se `rejected`, retorna `403` com `"cadastro rejeitado"`.
+- Um administrador aprova (`PUT /api/v1/users/{id}/approve`) ou rejeita (`PUT /api/v1/users/{id}/reject`) o usuário.
+- O administrador inicial é definido em `ADMIN_EMAIL`/`ADMIN_PASSWORD` no `.env` e criado/promovido automaticamente na inicialização (com `status: "active"` e `role: "admin"`).
+- `GET /api/v1/users?status=pending` lista os usuários aguardando aprovação.
+- No `.env` de exemplo: `admin@afl.com.br` / `admin123`.
 
 ### ERBs (Estações Rádio Base)
 
@@ -140,8 +154,8 @@ go test ./... -cover
 Não precisam de banco de dados. Os testes unitários cobrem:
 
 - `internal/utils` — geração/validação de JWT (expirado, segredo errado, algoritmo não HMAC) e hash/verificação de senha com bcrypt
-- `internal/middleware` — autenticação via header `Authorization` (`Bearer`, token puro, formato inválido, token inválido)
-- `internal/handler` — signup, login, perfil (`GET`/`PUT /users/me`), troca de senha, listagem paginada e CRUD de ERBs, incluindo casos de sucesso, validação e erros de repositório (com repositórios fake em memória)
+- `internal/middleware` — autenticação via header `Authorization` (`Bearer`, token puro, formato inválido, token inválido) e restrição de administrador (`RequireAdmin`)
+- `internal/handler` — signup (status `pending`), login (bloqueio por status), perfil (`GET`/`PUT /users/me`), troca de senha, aprovação/rejeição, listagem paginada com filtro de status e CRUD de ERBs, incluindo casos de sucesso, validação e erros de repositório (com repositórios fake em memória)
 
 ### Integração
 
@@ -154,7 +168,8 @@ Sobem a API completa (`router.New` + MySQL real via GORM) em um `httptest.Server
 - `/health` e Swagger (`/swagger/index.html` e `/swagger/doc.json`)
 - signup persistindo usuário no banco com senha em hash e bloqueando e-mail duplicado
 - validações de signup
-- login (sucesso, senha errada, e-mail inexistente)
+- login (sucesso após aprovação, bloqueio `403` para `pending` e `rejected`, senha errada, e-mail inexistente)
+- fluxo de administrador: listagem de pendentes, aprovação, rejeição, bloqueio de não-admin (`403`) e proteção do admin
 - rotas protegidas sem token, com token inválido e com header malformado
 - token expirado rejeitado
 - perfil: consulta, conflito de e-mail, atualização e login com o novo e-mail

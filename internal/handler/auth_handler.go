@@ -19,7 +19,7 @@ type UserRepository interface {
 	FindByID(id uint) (*models.User, error)
 	ExistsByEmail(email string) (bool, error)
 	Update(user *models.User) error
-	List(page, limit int) ([]models.User, int64, error)
+	List(page, limit int, status string) ([]models.User, int64, error)
 }
 
 type AuthHandler struct {
@@ -33,12 +33,12 @@ func NewAuthHandler(users UserRepository, jwt *utils.JWTManager) *AuthHandler {
 
 // Signup godoc
 // @Summary      Cadastro de usuário
-// @Description  Cria uma nova conta e retorna um token JWT.
+// @Description  Cria uma nova conta com status pending (aguardando aprovação). O login só é liberado após um administrador aprovar o cadastro.
 // @Tags         Auth
 // @Accept       json
 // @Produce      json
 // @Param        request body dto.SignupRequest true "Dados do novo usuário"
-// @Success      201 {object} dto.AuthResponse
+// @Success      201 {object} dto.UserResponse
 // @Failure      400 {object} dto.ErrorResponse
 // @Failure      409 {object} dto.ErrorResponse
 // @Failure      500 {object} dto.ErrorResponse
@@ -77,6 +77,8 @@ func (h *AuthHandler) Signup(c *gin.Context) {
 		Name:     req.Name,
 		Email:    req.Email,
 		Password: hashed,
+		Status:   models.UserStatusPending,
+		Role:     models.UserRoleUser,
 	}
 	if err := h.users.Create(user); err != nil {
 		if isDuplicateKeyError(err) {
@@ -87,25 +89,16 @@ func (h *AuthHandler) Signup(c *gin.Context) {
 		return
 	}
 
-	token, err := h.jwt.Generate(user.ID, user.Email)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Success: false, Message: "erro ao gerar token"})
-		return
-	}
-
-	c.JSON(http.StatusCreated, dto.AuthResponse{
+	c.JSON(http.StatusCreated, dto.UserResponse{
 		Success: true,
-		Message: "Usuário cadastrado com sucesso",
-		Data: dto.AuthData{
-			Token: token,
-			User:  dto.UserToData(user),
-		},
+		Message: "Usuário cadastrado com sucesso. Aguardando aprovação.",
+		Data:    dto.UserToData(user),
 	})
 }
 
 // Login godoc
 // @Summary      Autenticação de usuário
-// @Description  Valida e-mail e senha e retorna um token JWT.
+// @Description  Valida e-mail e senha e retorna um token JWT. Usuários com status pending (aguardando aprovação) ou rejected não podem autenticar.
 // @Tags         Auth
 // @Accept       json
 // @Produce      json
@@ -113,6 +106,7 @@ func (h *AuthHandler) Signup(c *gin.Context) {
 // @Success      200 {object} dto.AuthResponse
 // @Failure      400 {object} dto.ErrorResponse
 // @Failure      401 {object} dto.ErrorResponse
+// @Failure      403 {object} dto.ErrorResponse
 // @Failure      500 {object} dto.ErrorResponse
 // @Router       /auth/login [post]
 func (h *AuthHandler) Login(c *gin.Context) {
@@ -140,6 +134,20 @@ func (h *AuthHandler) Login(c *gin.Context) {
 
 	if !utils.CheckPassword(user.Password, req.Password) {
 		c.JSON(http.StatusUnauthorized, dto.ErrorResponse{Success: false, Message: "e-mail ou senha inválidos"})
+		return
+	}
+
+	switch user.Status {
+	case models.UserStatusPending:
+		c.JSON(http.StatusForbidden, dto.ErrorResponse{Success: false, Message: "usuário aguardando aprovação"})
+		return
+	case models.UserStatusRejected:
+		c.JSON(http.StatusForbidden, dto.ErrorResponse{Success: false, Message: "cadastro rejeitado"})
+		return
+	case models.UserStatusActive:
+		// ok
+	default:
+		c.JSON(http.StatusForbidden, dto.ErrorResponse{Success: false, Message: "usuário não está ativo"})
 		return
 	}
 

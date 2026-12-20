@@ -36,6 +36,15 @@ func TestMain(m *testing.M) {
 	if cfg.DBName == "" {
 		cfg.DBName = "afl_plataforma_test"
 	}
+	if cfg.AdminEmail == "" {
+		cfg.AdminEmail = "admin@teste.com"
+	}
+	if cfg.AdminPassword == "" {
+		cfg.AdminPassword = "admin123"
+	}
+	if cfg.AdminName == "" {
+		cfg.AdminName = "Administrador"
+	}
 
 	testCfg = cfg
 	testDB = database.Connect(cfg)
@@ -46,6 +55,10 @@ func TestMain(m *testing.M) {
 			fmt.Fprintf(os.Stderr, "erro ao limpar tabela %s do banco de teste: %v\n", table, err)
 			os.Exit(1)
 		}
+	}
+	if err := database.SeedAdmin(testDB, cfg); err != nil {
+		fmt.Fprintf(os.Stderr, "erro ao criar admin de teste: %v\n", err)
+		os.Exit(1)
 	}
 
 	testServer = httptest.NewServer(router.New(cfg, testDB))
@@ -125,7 +138,7 @@ func decode[T any](t *testing.T, body []byte) T {
 	return out
 }
 
-func signupUser(t *testing.T, name, email, password string) dto.AuthData {
+func signupUser(t *testing.T, name, email, password string) dto.UserData {
 	t.Helper()
 	resp, body := doRequest(t, http.MethodPost, "/api/v1/auth/signup", map[string]string{
 		"name":     name,
@@ -135,9 +148,12 @@ func signupUser(t *testing.T, name, email, password string) dto.AuthData {
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("signup deveria retornar 201, obtido %d: %s", resp.StatusCode, string(body))
 	}
-	data := decode[dto.AuthResponse](t, body)
-	if data.Data.Token == "" || data.Data.User.ID == 0 {
-		t.Fatalf("signup deveria retornar token e usuário: %+v", data)
+	if bytes.Contains(body, []byte(`"token"`)) {
+		t.Fatalf("signup pendente não deveria retornar token: %s", string(body))
+	}
+	data := decode[dto.UserResponse](t, body)
+	if data.Data.ID == 0 || data.Data.Status != "pending" || data.Data.Role != "user" {
+		t.Fatalf("signup deveria retornar usuário pending/user: %+v", data)
 	}
 	return data.Data
 }
@@ -149,6 +165,53 @@ func loginUser(t *testing.T, email, password string) (int, dto.AuthResponse) {
 		"password": password,
 	}, "")
 	return resp.StatusCode, decode[dto.AuthResponse](t, body)
+}
+
+func loginError(t *testing.T, email, password string) (int, dto.ErrorResponse) {
+	t.Helper()
+	resp, body := doRequest(t, http.MethodPost, "/api/v1/auth/login", map[string]string{
+		"email":    email,
+		"password": password,
+	}, "")
+	return resp.StatusCode, decode[dto.ErrorResponse](t, body)
+}
+
+// adminToken garante o admin de teste (seed) e retorna um token JWT válido dele.
+func adminToken(t *testing.T) string {
+	t.Helper()
+	if err := database.SeedAdmin(testDB, testCfg); err != nil {
+		t.Fatalf("erro ao criar admin de teste: %v", err)
+	}
+	status, resp := loginUser(t, testCfg.AdminEmail, testCfg.AdminPassword)
+	if status != http.StatusOK || resp.Data.Token == "" {
+		t.Fatalf("login do admin deveria retornar 200 com token, obtido %d: %+v", status, resp)
+	}
+	return resp.Data.Token
+}
+
+func approveUser(t *testing.T, adminTok string, userID uint) dto.UserData {
+	t.Helper()
+	resp, body := doRequest(t, http.MethodPut, fmt.Sprintf("/api/v1/users/%d/approve", userID), nil, adminTok)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("aprovação deveria retornar 200, obtido %d: %s", resp.StatusCode, string(body))
+	}
+	data := decode[dto.UserResponse](t, body)
+	if data.Data.Status != "active" {
+		t.Fatalf("usuário aprovado deveria ficar active: %+v", data)
+	}
+	return data.Data
+}
+
+// registerAndActivate faz signup, aprova via admin e retorna o usuário e o token de login.
+func registerAndActivate(t *testing.T, adminTok, name, email, password string) (dto.UserData, dto.AuthData) {
+	t.Helper()
+	user := signupUser(t, name, email, password)
+	approved := approveUser(t, adminTok, user.ID)
+	status, resp := loginUser(t, email, password)
+	if status != http.StatusOK || resp.Data.Token == "" {
+		t.Fatalf("login do usuário aprovado deveria retornar 200, obtido %d: %+v", status, resp)
+	}
+	return approved, resp.Data
 }
 
 func TestHealthAndSwagger(t *testing.T) {
@@ -174,20 +237,20 @@ func TestHealthAndSwagger(t *testing.T) {
 	}
 }
 
-func TestSignupPersistsUserAndHashesPassword(t *testing.T) {
+func TestSignupPersistsPendingUserAndHashesPassword(t *testing.T) {
 	resetUsers(t)
 
-	data := signupUser(t, " Maria Silva ", " MARIA@Exemplo.com ", "secret123")
-	if data.User.Email != "maria@exemplo.com" {
-		t.Errorf("e-mail deveria ser normalizado: %q", data.User.Email)
+	user := signupUser(t, " Maria Silva ", " MARIA@Exemplo.com ", "secret123")
+	if user.Email != "maria@exemplo.com" {
+		t.Errorf("e-mail deveria ser normalizado: %q", user.Email)
 	}
-	if data.User.Name != "Maria Silva" {
-		t.Errorf("nome deveria ser trimado: %q", data.User.Name)
+	if user.Name != "Maria Silva" {
+		t.Errorf("nome deveria ser trimado: %q", user.Name)
 	}
 
-	var storedName, storedEmail, storedPassword string
-	row := testDB.Raw("SELECT name, email, password FROM users WHERE id = ?", data.User.ID).Row()
-	if err := row.Scan(&storedName, &storedEmail, &storedPassword); err != nil {
+	var storedName, storedEmail, storedPassword, storedStatus, storedRole string
+	row := testDB.Raw("SELECT name, email, password, status, role FROM users WHERE id = ?", user.ID).Row()
+	if err := row.Scan(&storedName, &storedEmail, &storedPassword, &storedStatus, &storedRole); err != nil {
 		t.Fatalf("erro ao consultar usuário no banco: %v", err)
 	}
 	if storedEmail != "maria@exemplo.com" {
@@ -195,6 +258,9 @@ func TestSignupPersistsUserAndHashesPassword(t *testing.T) {
 	}
 	if storedPassword == "secret123" || storedPassword == "" {
 		t.Fatalf("senha deveria estar com hash no banco, obtido %q", storedPassword)
+	}
+	if storedStatus != "pending" || storedRole != "user" {
+		t.Errorf("usuário deveria ser persistido como pending/user, obtido %q/%q", storedStatus, storedRole)
 	}
 
 	// E-mail duplicado deve ser barrado pela checagem da aplicação.
@@ -235,24 +301,118 @@ func TestSignupValidation(t *testing.T) {
 
 func TestLoginFlow(t *testing.T) {
 	resetUsers(t)
+	adminTok := adminToken(t)
 	created := signupUser(t, "Maria Silva", "maria@exemplo.com", "secret123")
 
-	status, resp := loginUser(t, "maria@exemplo.com", "secret123")
-	if status != http.StatusOK {
-		t.Fatalf("login deveria retornar 200, obtido %d", status)
-	}
-	if !resp.Success || resp.Data.Token == "" || resp.Data.User.ID != created.User.ID {
-		t.Fatalf("resposta de login inesperada: %+v", resp)
+	// Enquanto pending, login é bloqueado com 403.
+	status, errResp := loginError(t, "maria@exemplo.com", "secret123")
+	if status != http.StatusForbidden || errResp.Message != "usuário aguardando aprovação" {
+		t.Fatalf("login pending deveria retornar 403 aguardando aprovação, obtido %d: %+v", status, errResp)
 	}
 
+	// Senha errada continua 401.
 	status, _ = loginUser(t, "maria@exemplo.com", "errada")
 	if status != http.StatusUnauthorized {
 		t.Fatalf("senha errada deveria retornar 401, obtido %d", status)
 	}
 
+	// E-mail inexistente 401.
 	status, _ = loginUser(t, "nao.existe@exemplo.com", "secret123")
 	if status != http.StatusUnauthorized {
 		t.Fatalf("e-mail inexistente deveria retornar 401, obtido %d", status)
+	}
+
+	// Após aprovação do admin, login funciona e retorna status active.
+	approveUser(t, adminTok, created.ID)
+	status, resp := loginUser(t, "maria@exemplo.com", "secret123")
+	if status != http.StatusOK {
+		t.Fatalf("login após aprovação deveria retornar 200, obtido %d", status)
+	}
+	if !resp.Success || resp.Data.Token == "" || resp.Data.User.ID != created.ID || resp.Data.User.Status != "active" || resp.Data.User.Role != "user" {
+		t.Fatalf("resposta de login inesperada: %+v", resp)
+	}
+}
+
+func TestAdminApprovalFlow(t *testing.T) {
+	resetUsers(t)
+	adminTok := adminToken(t)
+
+	first := signupUser(t, "Primeiro", "primeiro@exemplo.com", "secret123")
+	second := signupUser(t, "Segundo", "segundo@exemplo.com", "secret123")
+
+	// Lista filtrada por status pending (admin ativo não aparece).
+	resp, body := doRequest(t, http.MethodGet, "/api/v1/users?status=pending", nil, adminTok)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("listagem de pendentes deveria retornar 200, obtido %d: %s", resp.StatusCode, string(body))
+	}
+	pending := decode[dto.UsersResponse](t, body)
+	if pending.Meta.Total != 2 || len(pending.Data) != 2 {
+		t.Fatalf("esperado 2 usuários pendentes, obtido %+v", pending)
+	}
+	for _, u := range pending.Data {
+		if u.Status != "pending" {
+			t.Errorf("usuário fora do filtro pending: %+v", u)
+		}
+	}
+
+	// Status inválido na listagem.
+	resp, _ = doRequest(t, http.MethodGet, "/api/v1/users?status=invalido", nil, adminTok)
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("status inválido deveria retornar 400, obtido %d", resp.StatusCode)
+	}
+
+	// Aprova o primeiro e faz login.
+	approveUser(t, adminTok, first.ID)
+	status, loginResp := loginUser(t, "primeiro@exemplo.com", "secret123")
+	if status != http.StatusOK || loginResp.Data.Token == "" {
+		t.Fatalf("login do primeiro usuário aprovado deveria funcionar, obtido %d", status)
+	}
+	regularTok := loginResp.Data.Token
+
+	// Usuário comum não pode aprovar/rejeitar (403).
+	resp, body = doRequest(t, http.MethodPut, fmt.Sprintf("/api/v1/users/%d/approve", second.ID), nil, regularTok)
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("não-admin deveria receber 403, obtido %d: %s", resp.StatusCode, string(body))
+	}
+	resp, body = doRequest(t, http.MethodPut, fmt.Sprintf("/api/v1/users/%d/reject", second.ID), nil, regularTok)
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("não-admin deveria receber 403 ao rejeitar, obtido %d: %s", resp.StatusCode, string(body))
+	}
+
+	// Rejeita o segundo e verifica bloqueio no login.
+	resp, body = doRequest(t, http.MethodPut, fmt.Sprintf("/api/v1/users/%d/reject", second.ID), nil, adminTok)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("rejeição deveria retornar 200, obtido %d: %s", resp.StatusCode, string(body))
+	}
+	rejected := decode[dto.UserResponse](t, body)
+	if rejected.Data.Status != "rejected" {
+		t.Fatalf("usuário deveria ficar rejected: %+v", rejected.Data)
+	}
+	status, errResp := loginError(t, "segundo@exemplo.com", "secret123")
+	if status != http.StatusForbidden || errResp.Message != "cadastro rejeitado" {
+		t.Fatalf("login rejected deveria retornar 403 cadastro rejeitado, obtido %d: %+v", status, errResp)
+	}
+
+	// Erros de validação/autenticação nos endpoints de aprovação.
+	resp, _ = doRequest(t, http.MethodPut, "/api/v1/users/999999/approve", nil, adminTok)
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("aprovar inexistente deveria retornar 404, obtido %d", resp.StatusCode)
+	}
+	resp, _ = doRequest(t, http.MethodPut, "/api/v1/users/abc/approve", nil, adminTok)
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("id inválido deveria retornar 400, obtido %d", resp.StatusCode)
+	}
+	resp, _ = doRequest(t, http.MethodPut, fmt.Sprintf("/api/v1/users/%d/approve", first.ID), nil, "")
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("aprovar sem token deveria retornar 401, obtido %d", resp.StatusCode)
+	}
+
+	// Admin não pode ser rejeitado.
+	var adminID uint
+	testDB.Raw("SELECT id FROM users WHERE email = ?", testCfg.AdminEmail).Scan(&adminID)
+	resp, body = doRequest(t, http.MethodPut, fmt.Sprintf("/api/v1/users/%d/reject", adminID), nil, adminTok)
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("rejeitar admin deveria retornar 400, obtido %d: %s", resp.StatusCode, string(body))
 	}
 }
 
@@ -269,6 +429,8 @@ func TestProtectedRoutesRequireValidToken(t *testing.T) {
 		{"PUT /users/me sem token", http.MethodPut, "/api/v1/users/me", map[string]string{"name": "Maria", "email": "maria@exemplo.com"}},
 		{"PUT /users/me/password sem token", http.MethodPut, "/api/v1/users/me/password", map[string]string{"current_password": "a", "new_password": "bbbbbb"}},
 		{"GET /users sem token", http.MethodGet, "/api/v1/users", nil},
+		{"PUT /users/1/approve sem token", http.MethodPut, "/api/v1/users/1/approve", nil},
+		{"PUT /users/1/reject sem token", http.MethodPut, "/api/v1/users/1/reject", nil},
 	}
 
 	for _, tt := range tests {
@@ -303,6 +465,8 @@ func TestProtectedRoutesRequireValidToken(t *testing.T) {
 
 func TestExpiredTokenRejected(t *testing.T) {
 	resetUsers(t)
+	// Garante que o admin exista antes de gerar o token expirado pelo servidor com expiração negativa.
+	_ = adminToken(t)
 
 	expiredCfg := *testCfg
 	expiredCfg.JWTExpiresIn = -time.Hour
@@ -310,16 +474,16 @@ func TestExpiredTokenRejected(t *testing.T) {
 	defer expiredServer.Close()
 
 	payload, _ := json.Marshal(map[string]string{
-		"name": "Maria", "email": "expirado@exemplo.com", "password": "secret123",
+		"email": testCfg.AdminEmail, "password": testCfg.AdminPassword,
 	})
-	resp, err := http.Post(expiredServer.URL+"/api/v1/auth/signup", "application/json", bytes.NewReader(payload))
+	resp, err := http.Post(expiredServer.URL+"/api/v1/auth/login", "application/json", bytes.NewReader(payload))
 	if err != nil {
-		t.Fatalf("erro no signup: %v", err)
+		t.Fatalf("erro no login: %v", err)
 	}
 	body, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
-	if resp.StatusCode != http.StatusCreated {
-		t.Fatalf("signup deveria retornar 201, obtido %d: %s", resp.StatusCode, string(body))
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("login deveria retornar 200, obtido %d: %s", resp.StatusCode, string(body))
 	}
 	token := decode[dto.AuthResponse](t, body).Data.Token
 
@@ -337,8 +501,9 @@ func TestExpiredTokenRejected(t *testing.T) {
 
 func TestUserProfileUpdateFlow(t *testing.T) {
 	resetUsers(t)
-	created := signupUser(t, "Maria Silva", "maria@exemplo.com", "secret123")
-	token := created.Token
+	adminTok := adminToken(t)
+	created, authData := registerAndActivate(t, adminTok, "Maria Silva", "maria@exemplo.com", "secret123")
+	token := authData.Token
 
 	// Cria outro usuário para testar conflito de e-mail.
 	signupUser(t, "João", "joao@exemplo.com", "secret123")
@@ -348,7 +513,7 @@ func TestUserProfileUpdateFlow(t *testing.T) {
 		t.Fatalf("GET /users/me deveria retornar 200, obtido %d: %s", resp.StatusCode, string(body))
 	}
 	me := decode[dto.UserResponse](t, body)
-	if me.Data.ID != created.User.ID || me.Data.Email != "maria@exemplo.com" {
+	if me.Data.ID != created.ID || me.Data.Email != "maria@exemplo.com" || me.Data.Status != "active" || me.Data.Role != "user" {
 		t.Fatalf("dados do usuário inesperados: %+v", me.Data)
 	}
 
@@ -393,8 +558,9 @@ func TestUserProfileUpdateFlow(t *testing.T) {
 
 func TestPasswordChangeFlow(t *testing.T) {
 	resetUsers(t)
-	data := signupUser(t, "Maria Silva", "maria@exemplo.com", "secret123")
-	token := data.Token
+	adminTok := adminToken(t)
+	_, authData := registerAndActivate(t, adminTok, "Maria Silva", "maria@exemplo.com", "secret123")
+	token := authData.Token
 
 	resp, body := doRequest(t, http.MethodPut, "/api/v1/users/me/password", map[string]string{
 		"current_password": "errada", "new_password": "novasenha123",
@@ -420,24 +586,24 @@ func TestPasswordChangeFlow(t *testing.T) {
 
 func TestListUsersPagination(t *testing.T) {
 	resetUsers(t)
+	adminTok := adminToken(t)
 	for i := 1; i <= 3; i++ {
 		signupUser(t, fmt.Sprintf("User %d", i), fmt.Sprintf("user%d@exemplo.com", i), "secret123")
 	}
-	_, loginResp := loginUser(t, "user1@exemplo.com", "secret123")
-	token := loginResp.Data.Token
 
-	resp, body := doRequest(t, http.MethodGet, "/api/v1/users?page=2&limit=2", nil, token)
+	// Admin (id 1) + 3 usuários = 4 no total. Página 2 com limit 2 => user2 e user3.
+	resp, body := doRequest(t, http.MethodGet, "/api/v1/users?page=2&limit=2", nil, adminTok)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("GET /users deveria retornar 200, obtido %d: %s", resp.StatusCode, string(body))
 	}
 	list := decode[dto.UsersResponse](t, body)
-	if list.Meta.Page != 2 || list.Meta.Limit != 2 || list.Meta.Total != 3 {
+	if list.Meta.Page != 2 || list.Meta.Limit != 2 || list.Meta.Total != 4 {
 		t.Fatalf("metadados de paginação inesperados: %+v", list.Meta)
 	}
-	if len(list.Data) != 1 {
-		t.Fatalf("segunda página deveria ter 1 usuário, obtido %d", len(list.Data))
+	if len(list.Data) != 2 {
+		t.Fatalf("segunda página deveria ter 2 usuários, obtido %d", len(list.Data))
 	}
-	if list.Data[0].Email != "user3@exemplo.com" {
-		t.Errorf("usuário da segunda página inesperado: %+v", list.Data[0])
+	if list.Data[0].Email != "user2@exemplo.com" || list.Data[1].Email != "user3@exemplo.com" {
+		t.Errorf("usuários da segunda página inesperados: %+v", list.Data)
 	}
 }

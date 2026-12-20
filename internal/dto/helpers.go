@@ -7,6 +7,8 @@ func UserToData(u *models.User) UserData {
 		ID:        u.ID,
 		Name:      u.Name,
 		Email:     u.Email,
+		Status:    u.Status,
+		Role:      u.Role,
 		CreatedAt: u.CreatedAt,
 		UpdatedAt: u.UpdatedAt,
 	}

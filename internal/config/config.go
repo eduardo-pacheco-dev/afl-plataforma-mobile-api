@@ -20,6 +20,10 @@ type Config struct {
 
 	JWTSecret    string
 	JWTExpiresIn time.Duration
+
+	AdminName     string
+	AdminEmail    string
+	AdminPassword string
 }
 
 func Load() *Config {
@@ -43,6 +47,10 @@ func Load() *Config {
 		DBName:       getEnv("DB_NAME", "afl_plataforma"),
 		JWTSecret:    getEnv("JWT_SECRET", "dev-secret-afl-plataforma-mobile-api-change-me"),
 		JWTExpiresIn: expiresIn,
+
+		AdminName:     getEnv("ADMIN_NAME", "Administrador"),
+		AdminEmail:    getEnv("ADMIN_EMAIL", ""),
+		AdminPassword: getEnv("ADMIN_PASSWORD", ""),
 	}
 }
 
