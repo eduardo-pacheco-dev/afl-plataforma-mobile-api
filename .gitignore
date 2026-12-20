@@ -1,0 +1,13 @@
+# Binários e build
+/tmp/
+/main.exe
+*.exe
+*.test
+*.out
+
+# Ambiente
+.env
+
+# IDE
+.idea/
+.vscode/

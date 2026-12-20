@@ -1,0 +1,374 @@
+basePath: /api/v1
+definitions:
+  dto.AuthData:
+    properties:
+      token:
+        example: eyJhbGciOiJIUzI1NiIs...
+        type: string
+      user:
+        $ref: '#/definitions/dto.UserData'
+    type: object
+  dto.AuthResponse:
+    properties:
+      data:
+        $ref: '#/definitions/dto.AuthData'
+      message:
+        example: Autenticado com sucesso
+        type: string
+      success:
+        example: true
+        type: boolean
+    type: object
+  dto.ChangePasswordRequest:
+    properties:
+      current_password:
+        example: secret123
+        type: string
+      new_password:
+        example: newsecret123
+        maxLength: 72
+        minLength: 6
+        type: string
+    required:
+    - current_password
+    - new_password
+    type: object
+  dto.ErrorResponse:
+    properties:
+      message:
+        example: Mensagem de erro
+        type: string
+      success:
+        example: false
+        type: boolean
+    type: object
+  dto.LoginRequest:
+    properties:
+      email:
+        example: maria@exemplo.com
+        type: string
+      password:
+        example: secret123
+        type: string
+    required:
+    - email
+    - password
+    type: object
+  dto.MessageResponse:
+    properties:
+      message:
+        example: Operação realizada com sucesso
+        type: string
+      success:
+        example: true
+        type: boolean
+    type: object
+  dto.Pagination:
+    properties:
+      limit:
+        example: 10
+        type: integer
+      page:
+        example: 1
+        type: integer
+      total:
+        example: 42
+        type: integer
+    type: object
+  dto.SignupRequest:
+    properties:
+      email:
+        example: maria@exemplo.com
+        maxLength: 190
+        type: string
+      name:
+        example: Maria Silva
+        maxLength: 120
+        minLength: 2
+        type: string
+      password:
+        example: secret123
+        maxLength: 72
+        minLength: 6
+        type: string
+    required:
+    - email
+    - name
+    - password
+    type: object
+  dto.UpdateUserRequest:
+    properties:
+      email:
+        example: maria.souza@exemplo.com
+        maxLength: 190
+        type: string
+      name:
+        example: Maria Souza
+        maxLength: 120
+        minLength: 2
+        type: string
+    required:
+    - email
+    - name
+    type: object
+  dto.UserData:
+    properties:
+      created_at:
+        example: "2026-01-01T12:00:00Z"
+        type: string
+      email:
+        example: maria@exemplo.com
+        type: string
+      id:
+        example: 1
+        type: integer
+      name:
+        example: Maria Silva
+        type: string
+      updated_at:
+        example: "2026-01-01T12:00:00Z"
+        type: string
+    type: object
+  dto.UserResponse:
+    properties:
+      data:
+        $ref: '#/definitions/dto.UserData'
+      message:
+        example: Usuário carregado com sucesso
+        type: string
+      success:
+        example: true
+        type: boolean
+    type: object
+  dto.UsersResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/dto.UserData'
+        type: array
+      message:
+        example: Usuários listados com sucesso
+        type: string
+      meta:
+        $ref: '#/definitions/dto.Pagination'
+      success:
+        example: true
+        type: boolean
+    type: object
+host: localhost:8080
+info:
+  contact:
+    email: suporte@afl.com.br
+    name: AFL
+  description: API de cadastro, autenticação e usuários da plataforma AFL.
+  termsOfService: http://swagger.io/terms/
+  title: AFL Plataforma Mobile API
+  version: "1.0"
+paths:
+  /auth/login:
+    post:
+      consumes:
+      - application/json
+      description: Valida e-mail e senha e retorna um token JWT.
+      parameters:
+      - description: Credenciais
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.LoginRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.AuthResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Autenticação de usuário
+      tags:
+      - Auth
+  /auth/signup:
+    post:
+      consumes:
+      - application/json
+      description: Cria uma nova conta e retorna um token JWT.
+      parameters:
+      - description: Dados do novo usuário
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.SignupRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/dto.AuthResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Cadastro de usuário
+      tags:
+      - Auth
+  /users:
+    get:
+      description: Lista usuários cadastrados com paginação.
+      parameters:
+      - default: 1
+        description: Página
+        in: query
+        minimum: 1
+        name: page
+        type: integer
+      - default: 10
+        description: Itens por página
+        in: query
+        maximum: 100
+        minimum: 1
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.UsersResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Lista usuários
+      tags:
+      - Users
+  /users/me:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.UserResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Dados do usuário autenticado
+      tags:
+      - Users
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: Dados a atualizar
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.UpdateUserRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.UserResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Atualiza dados do usuário autenticado
+      tags:
+      - Users
+  /users/me/password:
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: Senha atual e nova senha
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.ChangePasswordRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.MessageResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Altera a senha do usuário autenticado
+      tags:
+      - Users
+securityDefinitions:
+  BearerAuth:
+    description: 'Informe o token no formato: Bearer {token} (ou apenas {token})'
+    in: header
+    name: Authorization
+    type: apiKey
+swagger: "2.0"

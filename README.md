@@ -1,0 +1,159 @@
+# AFL Plataforma Mobile API
+
+API em Go para cadastro, autenticação e gerenciamento de usuários.
+
+## Stack
+
+- [Gin](https://github.com/gin-gonic/gin) — HTTP framework
+- [GORM](https://gorm.io/) + MySQL — ORM e banco de dados
+- [golang-jwt/jwt](https://github.com/golang-jwt/jwt) — autenticação JWT
+- [bcrypt](https://pkg.go.dev/golang.org/x/crypto/bcrypt) — hash de senhas
+- [Swaggo](https://github.com/swaggo/swag) — documentação Swagger
+- [Air](https://github.com/air-verse/air) — hot reload em desenvolvimento
+
+## Pré-requisitos
+
+- Go 1.22+
+- MySQL rodando em `localhost:3306` (usuário `root`, senha `admin` por padrão)
+- [Air](https://github.com/air-verse/air) para hot reload (opcional)
+- [swag CLI](https://github.com/swaggo/swag) para regenerar a documentação (opcional)
+
+O banco `afl_plataforma` é criado automaticamente na inicialização, assim como a tabela `users`.
+
+## Configuração
+
+As variáveis ficam no arquivo `.env` (veja `.env.example`):
+
+| Variável | Padrão | Descrição |
+|---|---|---|
+| `APP_PORT` | `8080` | Porta da API |
+| `APP_ENV` | `development` | Ambiente (`production` desliga o modo debug do Gin) |
+| `DB_HOST` | `localhost` | Host do MySQL |
+| `DB_PORT` | `3306` | Porta do MySQL |
+| `DB_USER` | `root` | Usuário do MySQL |
+| `DB_PASSWORD` | `admin` | Senha do MySQL |
+| `DB_NAME` | `afl_plataforma` | Nome do banco |
+| `JWT_SECRET` | — | Chave secreta para assinar os tokens JWT |
+| `JWT_EXPIRES_IN` | `24h` | Validade do token (formato Go duration) |
+
+## Executando
+
+Com Air (hot reload):
+
+```bash
+air
+```
+
+Ou diretamente:
+
+```bash
+go run ./cmd/api
+```
+
+- API: http://localhost:8080
+- Health check: http://localhost:8080/health
+- Swagger UI: http://localhost:8080/swagger/index.html
+
+## Endpoints
+
+| Método | Rota | Autenticação | Descrição |
+|---|---|---|---|
+| POST | `/api/v1/auth/signup` | Não | Cadastro de usuário (retorna token JWT) |
+| POST | `/api/v1/auth/login` | Não | Login (retorna token JWT) |
+| GET | `/api/v1/users/me` | Bearer | Dados do usuário autenticado |
+| PUT | `/api/v1/users/me` | Bearer | Atualiza nome e e-mail do usuário autenticado |
+| PUT | `/api/v1/users/me/password` | Bearer | Altera a senha do usuário autenticado |
+| GET | `/api/v1/users` | Bearer | Lista usuários (`page`, `limit`) |
+
+### Exemplo rápido
+
+```bash
+# Cadastro
+curl -X POST http://localhost:8080/api/v1/auth/signup \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Maria Silva","email":"maria@exemplo.com","password":"secret123"}'
+
+# Login
+curl -X POST http://localhost:8080/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"maria@exemplo.com","password":"secret123"}'
+
+# Usuário autenticado
+curl http://localhost:8080/api/v1/users/me \
+  -H "Authorization: Bearer <TOKEN>"
+```
+
+> No Swagger UI, clique em **Authorize** e informe `Bearer <TOKEN>` (ou apenas `<TOKEN>`). No Postman/Insomnia, use o header `Authorization: Bearer <TOKEN>`.
+
+Todas as respostas seguem o formato:
+
+```json
+{
+  "success": true,
+  "message": "Mensagem descritiva",
+  "data": {}
+}
+```
+
+## Testes
+
+### Unitários
+
+```bash
+go test ./... -cover
+```
+
+Não precisam de banco de dados. Os testes unitários cobrem:
+
+- `internal/utils` — geração/validação de JWT (expirado, segredo errado, algoritmo não HMAC) e hash/verificação de senha com bcrypt
+- `internal/middleware` — autenticação via header `Authorization` (`Bearer`, token puro, formato inválido, token inválido)
+- `internal/handler` — signup, login, perfil (`GET`/`PUT /users/me`), troca de senha e listagem paginada, incluindo casos de sucesso, validação e erros de repositório (com repositório fake em memória)
+
+### Integração
+
+```bash
+go test -tags=integration ./tests/integration -v
+```
+
+Sobem a API completa (`router.New` + MySQL real via GORM) em um `httptest.Server` e usam um banco isolado `afl_plataforma_test` (pode ser alterado via `TEST_DB_NAME`), criado no início e removido ao final da execução. Cobrem:
+
+- `/health` e Swagger (`/swagger/index.html` e `/swagger/doc.json`)
+- signup persistindo usuário no banco com senha em hash e bloqueando e-mail duplicado
+- validações de signup
+- login (sucesso, senha errada, e-mail inexistente)
+- rotas protegidas sem token, com token inválido e com header malformado
+- token expirado rejeitado
+- perfil: consulta, conflito de e-mail, atualização e login com o novo e-mail
+- troca de senha com validação da senha antiga e login com a nova senha
+- listagem paginada
+
+> Os testes de integração não rodam com `go test ./...` por causa da build tag `integration`; exigem o MySQL local configurado no `.env`.
+
+## Swagger
+
+A documentação fica em `docs/` e é gerada com:
+
+```bash
+swag init -g cmd/api/main.go -o docs --parseInternal
+```
+
+## Estrutura do projeto
+
+```
+.
+├── cmd/api/main.go              # Ponto de entrada
+├── docs/                        # Documentação Swagger gerada
+├── internal/
+│   ├── config/                  # Carregamento de configuração (.env)
+│   ├── database/                # Conexão e migrations (GORM/MySQL)
+│   ├── dto/                     # Structs de request/response
+│   ├── handler/                 # Handlers HTTP
+│   ├── middleware/              # Middleware de autenticação JWT
+│   ├── models/                  # Modelos do banco
+│   ├── repository/              # Acesso a dados
+│   ├── router/                  # Registro de rotas
+│   └── utils/                   # JWT e bcrypt
+├── .air.toml                    # Configuração do Air
+├── .env.example
+└── go.mod
+```
